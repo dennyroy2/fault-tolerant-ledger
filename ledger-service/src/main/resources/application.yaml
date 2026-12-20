@@ -1,5 +1,13 @@
 spring:
   application:
     name: ledger-service
-  autoconfigure:
-    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ledger
+    username: ledger
+    password: ledger
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
