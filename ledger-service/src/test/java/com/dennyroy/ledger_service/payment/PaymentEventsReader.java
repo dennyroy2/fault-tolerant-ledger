@@ -3,7 +3,10 @@ package com.dennyroy.ledger_service.payment;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.kafka.clients.consumer.Consumer;
@@ -51,5 +54,31 @@ class PaymentEventsReader {
             }
         }
         return found;
+    }
+
+    /**
+     * Counts events per payment for the given payment IDs. Polls until every
+     * ID has at least one event (or the timeout passes), then settles for one
+     * more second so duplicates would show up as counts above 1.
+     */
+    Map<Long, Integer> countsFor(Set<Long> paymentIds, Duration timeout) {
+        Map<Long, Integer> counts = new HashMap<>();
+        try (Consumer<?, ?> consumer = consumerFactory.createConsumer("test-reader-" + UUID.randomUUID(), null)) {
+            consumer.subscribe(List.of(PaymentEventPublisher.TOPIC));
+            Instant deadline = Instant.now().plus(timeout);
+            Instant settleUntil = null;
+            while (Instant.now().isBefore(settleUntil != null ? settleUntil : deadline)) {
+                for (ConsumerRecord<?, ?> record : consumer.poll(Duration.ofMillis(250))) {
+                    var event = json.readValue((String) record.value(), PaymentCompletedEvent.class);
+                    if (paymentIds.contains(event.paymentId())) {
+                        counts.merge(event.paymentId(), 1, Integer::sum);
+                    }
+                }
+                if (settleUntil == null && counts.keySet().containsAll(paymentIds)) {
+                    settleUntil = Instant.now().plusSeconds(1);
+                }
+            }
+        }
+        return counts;
     }
 }
