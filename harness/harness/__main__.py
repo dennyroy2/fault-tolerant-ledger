@@ -14,20 +14,12 @@ import httpx
 import psycopg
 
 from . import config
-from .checker import Ack, check
+from .checker import check
 from .kafka_events import read_all_events
-from .loadgen import LoadConfig, create_accounts, run_load, stats_dict
+from . import faults
+from .loadgen import LoadConfig, create_accounts, load_acks, run_load, stats_dict
 
 RUNS_DIR = Path(__file__).resolve().parents[1] / "results" / "runs"
-
-
-def load_acks(path: Path) -> list[Ack]:
-    acks = []
-    for line in path.read_text().splitlines():
-        rec = json.loads(line)
-        if rec.get("status") == 201:
-            acks.append(Ack(rec["request_id"], int(rec["payment_id"])))
-    return acks
 
 
 def cmd_check(args) -> int:
@@ -75,6 +67,50 @@ def cmd_load(args) -> int:
     return 0
 
 
+def add_fault_args(p: argparse.ArgumentParser) -> None:
+    d = faults.FaultConfig()
+    p.add_argument("--no-faults", action="store_true", help="load only, no kills")
+    p.add_argument("--kill", choices=["both", "ledger", "notification"], default="both",
+                   help="which services the injector kills")
+    p.add_argument("--min-gap", type=float, default=d.min_gap_s, help="min seconds up between kills")
+    p.add_argument("--max-gap", type=float, default=d.max_gap_s)
+    p.add_argument("--min-down", type=float, default=d.min_down_s, help="min seconds dead before restart")
+    p.add_argument("--max-down", type=float, default=d.max_down_s)
+
+
+def fault_config(args) -> faults.FaultConfig | None:
+    if args.no_faults:
+        return None
+    services = {"both": (config.LEDGER_SERVICE, config.NOTIFICATION_SERVICE),
+                "ledger": (config.LEDGER_SERVICE,), "notification": (config.NOTIFICATION_SERVICE,)}[args.kill]
+    return faults.FaultConfig(services, args.min_gap, args.max_gap, args.min_down, args.max_down)
+
+
+def cmd_schedule(args) -> int:
+    kills = faults.schedule(args.seed, args.duration, fault_config(args) or faults.FaultConfig(services=()))
+    print(f"Kill schedule for seed {args.seed}, {args.duration:.0f}s:")
+    for k in kills:
+        print(f"  t={k.at_s:7.3f}s  SIGKILL {k.service:<21} restart after {k.down_s:.3f}s")
+    return 0
+
+
+def cmd_crash(args) -> int:
+    from .runner import run_once
+    cfg = load_config(args)
+    out = RUNS_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-crash-seed{cfg.seed}"
+    print(f"Crash run, seed {cfg.seed}: resetting stack, then {cfg.concurrency} clients x {cfg.duration_s:.0f}s ...")
+    result = run_once(cfg.seed, cfg, fault_config(args), out)
+    for k in result.kills:
+        print(f"  killed {k['service']:<21} at {k['killed_at_s']:6.2f}s, restarted at {k['restarted_at_s']:6.2f}s")
+    print(f"  load: {result.load.requests} requests, {result.load.acked} acked, {result.load.retries} retries, "
+          f"{result.load.gave_up} gave up")
+    print(result.report.format(args.max))
+    for note in result.notes:
+        print(f"  NOTE: {note}")
+    print(f"  details: {out / 'result.json'}")
+    return 0 if result.report.ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -87,6 +123,18 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("load", help="run the load generator against the running ledger (Step 14)")
     add_load_args(p)
     p.set_defaults(func=cmd_load)
+
+    p = sub.add_parser("schedule", help="print the kill schedule a seed produces, without running it (Step 15)")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--duration", type=float, default=LoadConfig().duration_s)
+    add_fault_args(p)
+    p.set_defaults(func=cmd_schedule)
+
+    p = sub.add_parser("crash", help="one full run: reset, load + kills, recover, check (Step 15)")
+    add_load_args(p)
+    add_fault_args(p)
+    p.add_argument("--max", type=int, default=5, help="max violations to print per invariant")
+    p.set_defaults(func=cmd_crash)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -25,6 +25,7 @@ from pathlib import Path
 import httpx
 
 from . import config
+from .checker import Ack
 
 
 @dataclass
@@ -152,3 +153,13 @@ def _money(body: dict) -> dict:
 
 def stats_dict(stats: LoadStats) -> dict:
     return asdict(stats)
+
+
+def load_acks(path: Path) -> list[Ack]:
+    """Read an ack log back: every 201 the clients received."""
+    acks = []
+    for line in path.read_text().splitlines():
+        rec = json.loads(line)
+        if rec.get("status") == 201:
+            acks.append(Ack(rec["request_id"], int(rec["payment_id"])))
+    return acks
