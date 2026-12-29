@@ -9,7 +9,7 @@ Version 1 is built the way most people would write it first: it works one
 request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 (in progress) fixes them one at a time.
 
-**Status:** v1 + crash harness done (Phases 0–2). Fixes (Phase 3) next.
+**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Step 18 (row locks) done.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -108,6 +108,26 @@ all three.
 
 The full evidence for each failure, including specific payment IDs and timings,
 is in the **[v1 failure catalogue](harness/results/V1-FAILURES.md)**.
+
+## v2 progress: rerunning the same experiments after each fix
+
+Same seeds, same load, same kill schedules as the v1 runs above.
+
+| After | Experiment | Runs | Payments | Money created | Charged twice+ | Balances ≠ history | Overdrafts | Lost events | Duplicate notifications | Client retries |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| v1 | Concurrency only | 5 | 38,830 | +$13,349.62 | 2,008 | 50 | 5 | 0 | 0 | 697 |
+| **Step 18** (row locks) | Concurrency only | 5 | **124,388** | **$0.00** | 5,852 | **0** | **0** | 0 | 0 | **0** |
+| v1 | Concurrency + crashes | 10 | 25,363 | +$13,835.18 | 1,503 | 100 | 5 | 15 | 0 | 4,659 |
+| **Step 18** (row locks) | Concurrency + crashes | 10 | **112,289** | **$0.00** | 5,421 | **0** | **0** | 77 | 521 | 3,776 |
+
+**Step 18** ([D15](docs/decisions.md)): both accounts are locked with
+`SELECT ... FOR UPDATE`, lower id first, before the funds check, and V3 adds
+`CHECK (balance >= 0)`. Invariants 1, 4 and 5 now hold in all 15 runs.
+Deadlocks are gone, so the no-crash runs needed zero retries and throughput
+went up about 3.2×. The failures that remain are the ones Steps 19–21 target.
+There are *more* of them in absolute numbers only because about 4× as many
+payments went through, so more duplicates were sent and more payments were in
+flight at each kill.
 
 ---
 
