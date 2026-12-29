@@ -109,19 +109,52 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
   comparison. `long` cents hold far more than any realistic balance.
   Multi-currency would add a currency column and is out of scope.
 
+## D10. Stored balance, updated with the ledger lines (resolves O1)
+
+- **Status:** Decided (Phase 1, Step 8)
+- **Chosen:** `accounts.balance` is stored and updated in the same database
+  transaction that inserts the payment's ledger lines. `ledger_entries` remain
+  the full history; invariant 4 checks the two always agree.
+- **Rejected:** No stored balance, always computing `SUM(ledger_entries.amount)`.
+- **Why:** Reading one row is O(1) instead of summing an ever-growing history,
+  which is how real ledgers serve balance checks. It also gives v1 a real
+  read-modify-write race on the balance row, which the harness must catch and
+  Step 18 fixes with row locks. The cost is that the stored value *can* drift
+  from history if the code is wrong. That's exactly what invariant 4 and the
+  reconciliation job (Step 29) exist to detect.
+
+## D11. Opening balances are single-sided OPENING_BALANCE ledger lines
+
+- **Status:** Decided (Phase 1, Step 8)
+- **Chosen:** Creating an account with an opening balance writes one
+  `ledger_entries` row of kind `OPENING_BALANCE` with no payment. Payments
+  write two `PAYMENT` rows that sum to zero.
+- **Rejected:** (a) No ledger line for opening balances (breaks invariant 4
+  immediately); (b) a system "funding" account that every opening balance is
+  transferred from (fully double-entry, but every invariant query then has to
+  special-case the system account and its negative balance).
+- **Why:** Keeps invariant 4 (balance = sum of lines) true for every account
+  from creation. Invariant 3 (lines sum to zero) is defined per *payment*, and
+  invariant 1 (conservation) is "total balance = sum of opening balances",
+  both easy for the harness to compute.
+
+## D12. Phase 1 is deliberately naive
+
+- **Status:** Decided (Phase 1)
+- **Chosen:** v1 reads the sender's balance, checks it, and writes absolute new
+  balances (read-modify-write, no row locks). Request IDs are accepted but not
+  unique. The `PaymentCompleted` event is sent fire-and-forget *after* the
+  database commit. The notification consumer has no duplicate check. There's
+  no `CHECK (balance >= 0)` constraint.
+- **Rejected:** Building the correct design up front.
+- **Why:** The harness (Phase 2) needs real failures to catch, and the v1-vs-v2
+  table is the headline result. What v1 *does* do right, because most people
+  would: one transaction per payment, input validation, foreign keys,
+  `amount > 0`.
+
 ---
 
 ## Open decisions (settle before the step noted)
-
-## O1. Source of truth for balances (before Step 8)
-
-- **Options:**
-  (a) `accounts.balance` is a cached value, updated in the *same transaction*
-      as the ledger lines;
-  (b) no stored balance, always `SUM(ledger_entries.amount)`.
-- **Leaning:** (a). The roadmap's v1/v2 story (lost updates, `FOR UPDATE`,
-  conditional updates) depends on a stored balance that can be raced. Ledger
-  lines stay the audit trail, and invariant 4 checks that both agree.
 
 ## O2. Idempotency key scope (before Step 19)
 

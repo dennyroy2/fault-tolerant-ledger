@@ -37,7 +37,19 @@ class LedgerServiceApplicationTests {
                 .query(Integer.class)
                 .single();
 
-        assertThat(applied).isGreaterThanOrEqualTo(1);
+        assertThat(applied).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void ledgerTablesExist() {
+        var tables = jdbc.sql("""
+                        SELECT table_name FROM information_schema.tables
+                        WHERE table_schema = 'public'
+                        """)
+                .query(String.class)
+                .list();
+
+        assertThat(tables).contains("accounts", "payments", "ledger_entries");
     }
 
     @Test
