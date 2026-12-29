@@ -32,3 +32,41 @@ jobs:
       # PostgreSQL and Kafka, so integration tests hit real services.
       - name: Build and run tests
         run: ./mvnw -B verify
+
+  harness:
+    name: harness — pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harness
+    services:
+      # The checker tests build a throwaway database from the services'
+      # Flyway files, so they need a real PostgreSQL.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ledger
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ledger
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledger -d ledger"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: harness/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run harness tests
+        run: python -m pytest -v
