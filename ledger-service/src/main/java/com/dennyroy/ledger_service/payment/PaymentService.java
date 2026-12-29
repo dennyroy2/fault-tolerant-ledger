@@ -14,7 +14,9 @@ import com.dennyroy.ledger_service.web.NotFoundException;
  *
  * Step 18: balances are changed under row locks taken in a fixed order.
  * Step 19: each (client, requestId) moves money at most once; repeats get
- * the stored result. The remaining "v1 flaw" (the event) is fixed in Step 20.
+ * the stored result.
+ * Step 20: the PaymentCompleted event is written to the outbox in the same
+ * transaction, and the outbox relay publishes it.
  */
 @Service
 public class PaymentService {
@@ -23,7 +25,7 @@ public class PaymentService {
     private final PaymentRepository payments;
     private final LedgerEntryRepository entries;
     private final IdempotencyKeyRepository keys;
-    private final PaymentEventPublisher events;
+    private final PaymentEvents events;
     private final TransactionTemplate tx;
 
     public PaymentService(
@@ -31,7 +33,7 @@ public class PaymentService {
             PaymentRepository payments,
             LedgerEntryRepository entries,
             IdempotencyKeyRepository keys,
-            PaymentEventPublisher events,
+            PaymentEvents events,
             TransactionTemplate tx) {
         this.accounts = accounts;
         this.payments = payments;
@@ -62,23 +64,16 @@ public class PaymentService {
             throw new InvalidPaymentException("fromAccountId and toAccountId must be different accounts");
         }
 
-        // 1. Database work in one transaction: the key, the balances, the
-        //    payment and its lines all commit together or not at all.
+        // All the work is one transaction: the key, the balances, the payment,
+        // its lines and its outbox event commit together or not at all. There
+        // is nothing left to do after the commit, so there's no window for a
+        // crash to lose anything.
         Outcome outcome = tx.execute(status -> applyOnce(clientId, request));
 
         if (outcome.refusal() != null) {
             throw outcome.refusal();
         }
-
-        // 2. Publish AFTER the commit, and only for a payment made just now,
-        //    never for a replay (its event was already sent the first time).
-        //    v1 flaw: a crash right here leaves a committed payment with no
-        //    event (invariant 6). See Step 20.
-        PaymentResult result = outcome.result();
-        if (!result.replayed()) {
-            events.publish(PaymentCompletedEvent.from(result.payment()));
-        }
-        return result;
+        return outcome.result();
     }
 
     private Outcome applyOnce(String clientId, CreatePaymentRequest request) {
@@ -126,6 +121,10 @@ public class PaymentService {
         entries.insertPaymentLine(toId, payment.id(), amount);
 
         keys.recordCompleted(clientId, request.requestId(), payment.id());
+
+        // Step 20: the event goes into the outbox in this same transaction.
+        // A replay (above) never gets here, so it never adds a second event.
+        events.enqueue(PaymentCompletedEvent.from(payment));
         return Outcome.paid(payment, false);
     }
 

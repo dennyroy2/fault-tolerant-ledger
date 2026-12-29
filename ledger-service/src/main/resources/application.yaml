@@ -7,9 +7,22 @@ spring:
     password: ledger
   kafka:
     bootstrap-servers: localhost:9092
+    producer:
+      # The outbox relay marks a row published only after this ack (Step 20).
+      # "all" = every in-sync replica has it. These are the client defaults
+      # since Kafka 3.0, but they're stated so nobody "tunes" them away.
+      acks: all
+      properties:
+        enable.idempotence: true   # broker drops producer-level retries' duplicates
     consumer:
       group-id: ledger-service
       auto-offset-reset: earliest
+
+ledger:
+  outbox:
+    poll-interval-ms: 50     # how often the relay looks for unpublished events
+    batch-size: 500          # rows per Kafka round trip
+    send-timeout-ms: 10000   # give up on a batch (and retry it) after this
 
 management:
   endpoint:

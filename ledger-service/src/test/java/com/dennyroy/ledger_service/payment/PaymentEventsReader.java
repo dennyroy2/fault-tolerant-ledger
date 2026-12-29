@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * fresh consumer group and returns the events for one payment.
  */
 @Component
-class PaymentEventsReader {
+public class PaymentEventsReader {
 
     private final ConsumerFactory<?, ?> consumerFactory;
     private final JsonMapper json;
@@ -35,10 +35,10 @@ class PaymentEventsReader {
      * Polls until at least one event for the payment arrives (or the timeout
      * passes), then keeps polling briefly so duplicates would also be seen.
      */
-    List<PaymentCompletedEvent> eventsFor(long paymentId, Duration timeout) {
+    public List<PaymentCompletedEvent> eventsFor(long paymentId, Duration timeout) {
         List<PaymentCompletedEvent> found = new ArrayList<>();
         try (Consumer<?, ?> consumer = consumerFactory.createConsumer("test-reader-" + UUID.randomUUID(), null)) {
-            consumer.subscribe(List.of(PaymentEventPublisher.TOPIC));
+            consumer.subscribe(List.of(PaymentEvents.TOPIC));
             Instant deadline = Instant.now().plus(timeout);
             Instant settleUntil = null;
             while (Instant.now().isBefore(settleUntil != null ? settleUntil : deadline)) {
@@ -61,10 +61,10 @@ class PaymentEventsReader {
      * ID has at least one event (or the timeout passes), then settles for one
      * more second so duplicates would show up as counts above 1.
      */
-    Map<Long, Integer> countsFor(Set<Long> paymentIds, Duration timeout) {
+    public Map<Long, Integer> countsFor(Set<Long> paymentIds, Duration timeout) {
         Map<Long, Integer> counts = new HashMap<>();
         try (Consumer<?, ?> consumer = consumerFactory.createConsumer("test-reader-" + UUID.randomUUID(), null)) {
-            consumer.subscribe(List.of(PaymentEventPublisher.TOPIC));
+            consumer.subscribe(List.of(PaymentEvents.TOPIC));
             Instant deadline = Instant.now().plus(timeout);
             Instant settleUntil = null;
             while (Instant.now().isBefore(settleUntil != null ? settleUntil : deadline)) {

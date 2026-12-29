@@ -40,6 +40,29 @@ def wait_for_notifications(timeout_s: float = 120) -> bool:
     return False
 
 
+def unpublished_outbox(conn: psycopg.Connection) -> int:
+    """Outbox rows not yet sent to Kafka (Step 20+). 0 if there's no outbox."""
+    if not conn.execute("SELECT to_regclass('public.outbox')").fetchone()[0]:
+        return 0
+    return conn.execute("SELECT count(*) FROM outbox WHERE published_at IS NULL").fetchone()[0]
+
+
+def wait_for_outbox(timeout_s: float = 120) -> bool:
+    """Wait until the ledger's outbox relay has published every committed event.
+
+    With the outbox (Step 20), an event can legitimately still be waiting in
+    the database right after a restart. Reading Kafka before the relay catches
+    up would report events as lost when they're only late.
+    """
+    deadline = time.monotonic() + timeout_s
+    with psycopg.connect(config.PG_DSN, autocommit=True) as conn:
+        while time.monotonic() < deadline:
+            if unpublished_outbox(conn) == 0:
+                return True
+            time.sleep(0.5)
+    return False
+
+
 def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | None,
              out_dir: Path) -> RunResult:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -62,6 +85,8 @@ def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | No
 
     notes = []
     stack.ensure_running()
+    if not wait_for_outbox():
+        notes.append("outbox still has unpublished events after 120s; invariant 6 may show missing events")
     if not wait_for_notifications():
         notes.append("notification consumer still lagging after 120s; invariant 7 may show missing notifications")
 

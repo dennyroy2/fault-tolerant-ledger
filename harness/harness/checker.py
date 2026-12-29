@@ -94,6 +94,9 @@ def check(conn: psycopg.Connection, events: list[Event] | None = None,
     else:
         _events_match_payments(conn, r, events)
     _no_duplicate_side_effects(conn, r)
+    # Not an invariant, but explains missing events if the relay hadn't caught up.
+    if _one(conn, "SELECT to_regclass('public.outbox') IS NOT NULL"):
+        r.metrics["unpublished_outbox"] = _one(conn, "SELECT count(*) FROM outbox WHERE published_at IS NULL")
     return r
 
 

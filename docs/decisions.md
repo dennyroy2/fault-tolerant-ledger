@@ -246,6 +246,41 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Cost:** one extra row per payment, and keys are kept forever for now.
   Real APIs expire them after about 24 h. That's a later cleanup job.
 
+## D17. Events via a transactional outbox, relayed in-process by polling
+
+- **Status:** Decided (Phase 3, Step 20). Supersedes the publishing part of D12/D13.
+- **Chosen:**
+  - **Writing:** the payment transaction inserts its `PaymentCompleted` event
+    into an `outbox` table (V5), so the event commits with the payment or not
+    at all. The request thread never talks to Kafka.
+  - **Relaying:** `OutboxRelay`, a `@Scheduled` task inside the ledger service,
+    runs every 50 ms. In one transaction it locks up to 500 unpublished rows
+    (`FOR UPDATE SKIP LOCKED`), sends them, waits for Kafka to acknowledge
+    every one (`acks=all`, idempotent producer), then sets `published_at`.
+    Any failure rolls back and the rows are retried on the next tick.
+  - **Event IDs:** the `eventId` is fixed when the row is written, so every
+    resend of an event carries the same ID.
+- **Rejected:**
+  - (a) Kafka transactions spanning the database and Kafka: Kafka can't
+    join a PostgreSQL transaction (no two-phase commit), so a crash can still
+    commit one and not the other.
+  - (b) Publishing before the database commit: a rollback after a successful
+    send produces phantom events, which v1 never had.
+  - (c) Change data capture (Debezium reading the WAL): the most efficient
+    relay, but it adds Kafka Connect and replication-slot setup that this
+    project doesn't need. Easy to swap in later, because the outbox table is
+    the contract.
+  - (d) A separate relay process: it would need its own deployment and
+    health checks, for no difference in guarantees.
+- **Why:** It removes the window between "payment committed" and "event
+  durable" that lost 134 events in v1 (F4). Delivery becomes
+  **at-least-once**: a crash after Kafka's ack but before `published_at`
+  commits sends the event again, with the same `eventId`. The consumer
+  deduplicates those in Step 21. Polling adds up to about 50 ms of latency,
+  and the partial index keeps the poll cheap however large the table grows.
+- **Cost:** published rows accumulate. A cleanup job that deletes old
+  published rows comes later.
+
 ---
 
 ## Open decisions (settle before the step noted)
