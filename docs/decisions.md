@@ -152,6 +152,22 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
   would: one transaction per payment, input validation, foreign keys,
   `amount > 0`.
 
+## D13. PaymentCompleted events: JSON, keyed by payment ID, with a unique event ID (resolves O3)
+
+- **Status:** Decided (Phase 1, Step 10)
+- **Chosen:** Topic `payment-completed` (3 partitions). Message key = payment
+  ID, value = JSON:
+  `{eventId (UUID), paymentId, requestId, fromAccountId, toAccountId, amount, completedAt}`.
+- **Rejected:** Avro/Protobuf with a schema registry; events without their own ID.
+- **Why:** JSON is readable in logs and from the harness (Python) with no
+  extra infrastructure. `eventId` is what the idempotent consumer will
+  deduplicate on (Step 21); `paymentId` lets the harness match events to
+  committed payments (invariant 6). Keying by payment ID keeps all events for a
+  payment on one partition, so they're ordered. A schema registry is worth it
+  with many producers and consumers, not with one of each.
+- **Known v1 flaw (D12):** the event is sent fire-and-forget *after* the DB
+  commit, so a crash in between loses it. Fixed by the outbox (Step 20).
+
 ---
 
 ## Open decisions (settle before the step noted)
@@ -163,10 +179,3 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Leaning:** (b). Two independent clients can't collide by accident, and it
   matches how real payment APIs scope idempotency keys. Needs Phase 4's client
   identity to be fully meaningful.
-
-## O3. Event format and IDs (before Step 10)
-
-- **Must include:** a unique `eventId` (UUID) and the `paymentId` in every
-  event. The idempotent consumer (Step 21) depends on this.
-- **Still to choose:** JSON vs. Avro/Protobuf. Leaning JSON for Phase 1
-  (readable in logs, no schema registry).

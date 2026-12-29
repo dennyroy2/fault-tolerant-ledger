@@ -2,25 +2,18 @@ package com.dennyroy.ledger_service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Duration;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import com.dennyroy.ledger_service.smoke.KafkaSmokeCheck;
-
 /**
- * Phase 0 integration test: the whole app starts against real PostgreSQL and
- * Kafka containers (no mocks), Flyway migrations run, and Kafka round-trips.
+ * Smoke tests: the whole app starts against real PostgreSQL and Kafka
+ * containers (no mocks) and Flyway migrations run.
  */
 class LedgerServiceApplicationTests extends IntegrationTestSupport {
 
     @Autowired
     JdbcClient jdbc;
-
-    @Autowired
-    KafkaSmokeCheck kafkaSmokeCheck;
 
     @Test
     void contextLoads() {
@@ -46,12 +39,5 @@ class LedgerServiceApplicationTests extends IntegrationTestSupport {
                 .list();
 
         assertThat(tables).contains("accounts", "payments", "ledger_entries");
-    }
-
-    @Test
-    void kafkaMessageMakesRoundTrip() throws InterruptedException {
-        assertThat(kafkaSmokeCheck.awaitReceived(Duration.ofSeconds(30)))
-                .as("smoke-test message should be consumed within 30s")
-                .isTrue();
     }
 }

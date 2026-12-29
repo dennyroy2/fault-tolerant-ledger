@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.dennyroy.ledger_service.payment.InsufficientFundsException;
+import com.dennyroy.ledger_service.payment.InvalidPaymentException;
+
 /**
  * Turns exceptions into RFC 7807 "problem details" responses
  * ({@code application/problem+json}).
@@ -24,6 +27,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, "not-found", "Not found", ex.getMessage());
+    }
+
+    @ExceptionHandler(InsufficientFundsException.class)
+    ProblemDetail handleInsufficientFunds(InsufficientFundsException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient-funds", "Insufficient funds", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidPaymentException.class)
+    ProblemDetail handleInvalidPayment(InvalidPaymentException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-payment", "Invalid payment", ex.getMessage());
     }
 
     public static ProblemDetail problem(HttpStatus status, String type, String title, String detail) {
