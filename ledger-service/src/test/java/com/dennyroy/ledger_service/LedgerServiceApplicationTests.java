@@ -6,8 +6,6 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.dennyroy.ledger_service.smoke.KafkaSmokeCheck;
@@ -16,9 +14,7 @@ import com.dennyroy.ledger_service.smoke.KafkaSmokeCheck;
  * Phase 0 integration test: the whole app starts against real PostgreSQL and
  * Kafka containers (no mocks), Flyway migrations run, and Kafka round-trips.
  */
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class LedgerServiceApplicationTests {
+class LedgerServiceApplicationTests extends IntegrationTestSupport {
 
     @Autowired
     JdbcClient jdbc;
