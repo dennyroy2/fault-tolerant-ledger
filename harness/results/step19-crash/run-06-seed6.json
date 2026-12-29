@@ -1,0 +1,133 @@
+{
+  "seed": 6,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 30.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 6
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 5.223,
+      "down_s": 1.183,
+      "killed_at_s": 5.227,
+      "restarted_at_s": 7.267
+    },
+    {
+      "service": "notification-service",
+      "at_s": 9.39,
+      "down_s": 1.447,
+      "killed_at_s": 9.399,
+      "restarted_at_s": 11.659
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 11.301,
+      "down_s": 2.831,
+      "killed_at_s": 11.304,
+      "restarted_at_s": 14.962
+    },
+    {
+      "service": "notification-service",
+      "at_s": 18.705,
+      "down_s": 1.745,
+      "killed_at_s": 18.705,
+      "restarted_at_s": 21.294
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 18.244,
+      "down_s": 2.217,
+      "killed_at_s": 18.248,
+      "restarted_at_s": 21.302
+    },
+    {
+      "service": "notification-service",
+      "at_s": 25.028,
+      "down_s": 2.352,
+      "killed_at_s": 25.033,
+      "restarted_at_s": 28.161
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 29.686,
+      "down_s": 2.097,
+      "killed_at_s": 29.689,
+      "restarted_at_s": 32.634
+    }
+  ],
+  "load": {
+    "requests": 7590,
+    "duplicate_sends": 438,
+    "attempts": 8554,
+    "acked": 7919,
+    "rejected": 109,
+    "gave_up": 0,
+    "retries": 526,
+    "timeouts": 84,
+    "connection_errors": 442,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 7919,
+      "422": 109
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 7487,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 7919,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 7478,
+    "missing_events": 9,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 7478,
+    "missing_notifications": 9,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 9,
+    "7": 9
+  },
+  "violations": [
+    "Invariant 6 (events match payments): payment 2974 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2975 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3927 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3928 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4370 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4371 committed but no event was published",
+    "Invariant 6 (events match payments): payment 7466 committed but no event was published",
+    "Invariant 6 (events match payments): payment 7467 committed but no event was published",
+    "Invariant 6 (events match payments): payment 7468 committed but no event was published",
+    "Invariant 7 (no duplicate side effects): payment 2974 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2975 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3927 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3928 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4370 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4371 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 7466 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 7467 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 7468 committed but never notified"
+  ],
+  "notes": []
+}

@@ -9,7 +9,7 @@ Version 1 is built the way most people would write it first: it works one
 request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 (in progress) fixes them one at a time.
 
-**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Step 18 (row locks) done.
+**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Steps 18 (row locks) and 19 (idempotency keys) measured.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -117,8 +117,12 @@ Same seeds, same load, same kill schedules as the v1 runs above.
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | v1 | Concurrency only | 5 | 38,830 | +$13,349.62 | 2,008 | 50 | 5 | 0 | 0 | 697 |
 | **Step 18** (row locks) | Concurrency only | 5 | **124,388** | **$0.00** | 5,852 | **0** | **0** | 0 | 0 | **0** |
+| **Step 19** (+ idempotency keys) | Concurrency only | 5 | 111,935 | $0.00 | **0** | 0 | 0 | 0 | 0 | 0 |
 | v1 | Concurrency + crashes | 10 | 25,363 | +$13,835.18 | 1,503 | 100 | 5 | 15 | 0 | 4,659 |
 | **Step 18** (row locks) | Concurrency + crashes | 10 | **112,289** | **$0.00** | 5,421 | **0** | **0** | 77 | 521 | 3,776 |
+| **Step 19** (+ idempotency keys) | Concurrency + crashes | 10 | 96,620 | $0.00 | **0** | 0 | 0 | 58 | 634 | 3,824 |
+| v1 | Crashes, contention removed | 10 | 67,498 | +$726.59 | 81 | 188 | 0 | 119 | 8 | |
+| **Step 19** (+ idempotency keys) | Crashes, contention removed | 10 | 58,372 | $0.00 | **0** | 0 | 0 | 114 | 41 | 3,040 |
 
 **Step 18** ([D15](docs/decisions.md)): both accounts are locked with
 `SELECT ... FOR UPDATE`, lower id first, before the funds check, and V3 adds
@@ -128,6 +132,15 @@ went up about 3.2×. The failures that remain are the ones Steps 19–21 target.
 There are *more* of them in absolute numbers only because about 4× as many
 payments went through, so more duplicates were sent and more payments were in
 flight at each kill.
+
+**Step 19** ([D16](docs/decisions.md)): `(client, requestId)` is claimed
+in the payment transaction, and repeats get the stored response. **No request
+was charged twice in 25 runs**, including the thousands of retries after
+crashes and timeouts. The no-crash experiment is now **clean on all seven
+invariants**. What's left is crash-only: lost events (F4) and duplicate
+notifications (F5). Duplicate notifications are frequent because Spring Kafka
+commits offsets per poll *batch*, so a kill mid-batch redelivers everything
+that batch had already handled.
 
 ---
 

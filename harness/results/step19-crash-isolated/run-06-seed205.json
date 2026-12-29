@@ -1,0 +1,180 @@
+{
+  "seed": 205,
+  "load_config": {
+    "concurrency": 10,
+    "duration_s": 30.0,
+    "accounts": 1000,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.0,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 205
+  },
+  "kills": [
+    {
+      "service": "notification-service",
+      "at_s": 2.908,
+      "down_s": 0.989,
+      "killed_at_s": 2.91,
+      "restarted_at_s": 5.01
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 4.139,
+      "down_s": 0.687,
+      "killed_at_s": 4.142,
+      "restarted_at_s": 5.662
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 8.483,
+      "down_s": 1.301,
+      "killed_at_s": 8.485,
+      "restarted_at_s": 10.658
+    },
+    {
+      "service": "notification-service",
+      "at_s": 8.876,
+      "down_s": 1.457,
+      "killed_at_s": 8.877,
+      "restarted_at_s": 11.204
+    },
+    {
+      "service": "notification-service",
+      "at_s": 13.28,
+      "down_s": 1.314,
+      "killed_at_s": 13.281,
+      "restarted_at_s": 15.442
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 14.549,
+      "down_s": 1.705,
+      "killed_at_s": 14.552,
+      "restarted_at_s": 17.072
+    },
+    {
+      "service": "notification-service",
+      "at_s": 18.476,
+      "down_s": 1.048,
+      "killed_at_s": 18.477,
+      "restarted_at_s": 20.374
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 20.988,
+      "down_s": 0.855,
+      "killed_at_s": 20.991,
+      "restarted_at_s": 22.685
+    },
+    {
+      "service": "notification-service",
+      "at_s": 23.803,
+      "down_s": 0.858,
+      "killed_at_s": 23.803,
+      "restarted_at_s": 25.498
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 26.758,
+      "down_s": 1.605,
+      "killed_at_s": 26.763,
+      "restarted_at_s": 29.242
+    },
+    {
+      "service": "notification-service",
+      "at_s": 28.785,
+      "down_s": 1.156,
+      "killed_at_s": 28.786,
+      "restarted_at_s": 30.77
+    }
+  ],
+  "load": {
+    "requests": 5584,
+    "duplicate_sends": 0,
+    "attempts": 5874,
+    "acked": 5584,
+    "rejected": 0,
+    "gave_up": 0,
+    "retries": 290,
+    "timeouts": 40,
+    "connection_errors": 250,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 5584
+    }
+  },
+  "metrics": {
+    "accounts": 1000,
+    "total_balance": 100000000,
+    "total_opening": 100000000,
+    "money_delta": 0,
+    "payments": 5584,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 5584,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 5565,
+    "missing_events": 19,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 5565,
+    "missing_notifications": 19,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 19,
+    "7": 19
+  },
+  "violations": [
+    "Invariant 6 (events match payments): payment 2365 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2366 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2367 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2368 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2743 committed but no event was published",
+    "Invariant 6 (events match payments): payment 2744 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3575 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3576 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3577 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4486 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4487 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4488 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4489 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5570 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5571 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5572 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5573 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5574 committed but no event was published",
+    "Invariant 6 (events match payments): payment 5575 committed but no event was published",
+    "Invariant 7 (no duplicate side effects): payment 2365 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2366 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2367 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2368 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2743 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 2744 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3575 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3576 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3577 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4486 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4487 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4488 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4489 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5570 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5571 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5572 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5573 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5574 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 5575 committed but never notified"
+  ],
+  "notes": []
+}

@@ -1,0 +1,11 @@
+run,seed,experiment,concurrency,accounts,duplicate_rate,duration_s,kills_ledger,kills_notification,requests,acked,retries,gave_up,payments,violations_total,inv1,inv2,inv3,inv4,inv5,inv6,inv7,money_delta,double_applied_requests,extra_payments,missing_acked,unbalanced_payments,balance_mismatches,overdrafts,missing_events,duplicate_events,phantom_events,missing_notifications,duplicate_notifications,phantom_notifications,run_seconds,notes
+1,200,step19-crash-isolated,10,1000,0.0,30.0,6,6,5422,5422,310,0,5422,20,0,0,0,0,0,10,10,0,0,0,0,0,0,0,10,0,0,10,0,0,56.1,
+2,201,step19-crash-isolated,10,1000,0.0,30.0,6,7,4815,4815,290,0,4815,18,0,0,0,0,0,9,9,0,0,0,0,0,0,0,9,0,0,9,0,0,54.5,
+3,202,step19-crash-isolated,10,1000,0.0,30.0,5,7,6219,6219,290,0,6219,18,0,0,0,0,0,9,9,0,0,0,0,0,0,0,9,0,0,9,0,0,55.3,
+4,203,step19-crash-isolated,10,1000,0.0,30.0,6,6,7925,7925,310,0,7925,53,0,0,0,0,0,7,46,0,0,0,0,0,0,0,7,0,0,7,39,0,49.3,
+5,204,step19-crash-isolated,10,1000,0.0,30.0,6,7,5443,5443,310,0,5443,12,0,0,0,0,0,5,7,0,0,0,0,0,0,0,5,0,0,5,2,0,53.8,
+6,205,step19-crash-isolated,10,1000,0.0,30.0,5,6,5584,5584,290,0,5584,38,0,0,0,0,0,19,19,0,0,0,0,0,0,0,19,0,0,19,0,0,60.9,
+7,206,step19-crash-isolated,10,1000,0.0,30.0,6,6,3739,3739,310,0,3739,24,0,0,0,0,0,12,12,0,0,0,0,0,0,0,12,0,0,12,0,0,54.2,
+8,207,step19-crash-isolated,10,1000,0.0,30.0,6,5,5336,5336,300,0,5336,28,0,0,0,0,0,14,14,0,0,0,0,0,0,0,14,0,0,14,0,0,55.1,
+9,208,step19-crash-isolated,10,1000,0.0,30.0,5,6,7963,7963,280,0,7963,24,0,0,0,0,0,12,12,0,0,0,0,0,0,0,12,0,0,12,0,0,47.9,
+10,209,step19-crash-isolated,10,1000,0.0,30.0,7,6,5926,5926,350,0,5926,34,0,0,0,0,0,17,17,0,0,0,0,0,0,0,17,0,0,17,0,0,52.9,

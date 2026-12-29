@@ -1,0 +1,64 @@
+{
+  "seed": 104,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 30.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 104
+  },
+  "kills": [],
+  "load": {
+    "requests": 20286,
+    "duplicate_sends": 1011,
+    "attempts": 21297,
+    "acked": 21008,
+    "rejected": 289,
+    "gave_up": 0,
+    "retries": 0,
+    "timeouts": 0,
+    "connection_errors": 0,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 21008,
+      "422": 289
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 20006,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 21008,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 20006,
+    "missing_events": 0,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 20006,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

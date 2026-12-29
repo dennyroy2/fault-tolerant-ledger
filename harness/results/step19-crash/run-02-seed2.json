@@ -1,0 +1,116 @@
+{
+  "seed": 2,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 30.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 2
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 6.285,
+      "down_s": 1.909,
+      "killed_at_s": 6.288,
+      "restarted_at_s": 9.044
+    },
+    {
+      "service": "notification-service",
+      "at_s": 8.985,
+      "down_s": 1.393,
+      "killed_at_s": 8.985,
+      "restarted_at_s": 11.233
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 16.068,
+      "down_s": 0.739,
+      "killed_at_s": 16.07,
+      "restarted_at_s": 17.634
+    },
+    {
+      "service": "notification-service",
+      "at_s": 19.954,
+      "down_s": 2.564,
+      "killed_at_s": 19.96,
+      "restarted_at_s": 23.303
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 26.086,
+      "down_s": 1.499,
+      "killed_at_s": 26.089,
+      "restarted_at_s": 28.457
+    },
+    {
+      "service": "notification-service",
+      "at_s": 29.923,
+      "down_s": 2.847,
+      "killed_at_s": 29.924,
+      "restarted_at_s": 33.606
+    }
+  ],
+  "load": {
+    "requests": 11214,
+    "duplicate_sends": 583,
+    "attempts": 12112,
+    "acked": 11580,
+    "rejected": 217,
+    "gave_up": 0,
+    "retries": 315,
+    "timeouts": 63,
+    "connection_errors": 252,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 11580,
+      "422": 217
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 11007,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 11580,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 11003,
+    "missing_events": 4,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 11003,
+    "missing_notifications": 4,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 4,
+    "7": 4
+  },
+  "violations": [
+    "Invariant 6 (events match payments): payment 4004 committed but no event was published",
+    "Invariant 6 (events match payments): payment 10954 committed but no event was published",
+    "Invariant 6 (events match payments): payment 10955 committed but no event was published",
+    "Invariant 6 (events match payments): payment 10956 committed but no event was published",
+    "Invariant 7 (no duplicate side effects): payment 4004 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 10954 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 10955 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 10956 committed but never notified"
+  ],
+  "notes": []
+}
