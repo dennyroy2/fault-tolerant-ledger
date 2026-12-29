@@ -1,0 +1,192 @@
+{
+  "seed": 200,
+  "load_config": {
+    "concurrency": 10,
+    "duration_s": 30.0,
+    "accounts": 1000,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.0,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 200
+  },
+  "kills": [
+    {
+      "service": "notification-service",
+      "at_s": 3.456,
+      "down_s": 1.357,
+      "killed_at_s": 3.461,
+      "restarted_at_s": 5.632
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 3.706,
+      "down_s": 1.901,
+      "killed_at_s": 3.707,
+      "restarted_at_s": 6.404
+    },
+    {
+      "service": "notification-service",
+      "at_s": 7.224,
+      "down_s": 1.445,
+      "killed_at_s": 7.224,
+      "restarted_at_s": 9.455
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 9.042,
+      "down_s": 1.994,
+      "killed_at_s": 9.044,
+      "restarted_at_s": 11.871
+    },
+    {
+      "service": "notification-service",
+      "at_s": 12.11,
+      "down_s": 1.474,
+      "killed_at_s": 12.11,
+      "restarted_at_s": 14.417
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 13.941,
+      "down_s": 1.121,
+      "killed_at_s": 13.944,
+      "restarted_at_s": 15.855
+    },
+    {
+      "service": "notification-service",
+      "at_s": 16.934,
+      "down_s": 0.673,
+      "killed_at_s": 16.935,
+      "restarted_at_s": 18.439
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 17.533,
+      "down_s": 0.582,
+      "killed_at_s": 17.534,
+      "restarted_at_s": 18.976
+    },
+    {
+      "service": "notification-service",
+      "at_s": 21.073,
+      "down_s": 1.346,
+      "killed_at_s": 21.075,
+      "restarted_at_s": 23.23
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 21.383,
+      "down_s": 1.132,
+      "killed_at_s": 21.385,
+      "restarted_at_s": 23.279
+    },
+    {
+      "service": "notification-service",
+      "at_s": 25.217,
+      "down_s": 1.851,
+      "killed_at_s": 25.218,
+      "restarted_at_s": 27.87
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 27.471,
+      "down_s": 1.452,
+      "killed_at_s": 27.473,
+      "restarted_at_s": 29.752
+    }
+  ],
+  "load": {
+    "requests": 5703,
+    "duplicate_sends": 0,
+    "attempts": 6013,
+    "acked": 5703,
+    "rejected": 0,
+    "gave_up": 0,
+    "retries": 310,
+    "timeouts": 50,
+    "connection_errors": 260,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 5703
+    }
+  },
+  "metrics": {
+    "accounts": 1000,
+    "total_balance": 100016537,
+    "total_opening": 100000000,
+    "money_delta": 16537,
+    "payments": 5705,
+    "double_applied_requests": 2,
+    "extra_payments": 2,
+    "acked": 5703,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 18,
+    "overdrafts": 0,
+    "events": 5696,
+    "missing_events": 9,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 5700,
+    "missing_notifications": 9,
+    "duplicate_notifications": 4,
+    "phantom_notifications": 0
+  },
+  "violation_counts": {
+    "1": 1,
+    "2": 2,
+    "3": 0,
+    "4": 18,
+    "5": 0,
+    "6": 9,
+    "7": 13
+  },
+  "violations": [
+    "Invariant 1 (conservation): total balance 100016537 != total opening balances 100000000: 16537 cents created",
+    "Invariant 2 (exactly-once payments): request 's200-c7-539' applied 2 times (payments [4849, 4858]), 1117 cents moved more than once",
+    "Invariant 2 (exactly-once payments): request 's200-c8-431' applied 2 times (payments [4245, 4252]), 3579 cents moved more than once",
+    "Invariant 4 (balances match history): account 1 balance 101351 but its ledger lines sum to 99714 (off by +1637)",
+    "Invariant 4 (balances match history): account 37 balance 98634 but its ledger lines sum to 95895 (off by +2739)",
+    "Invariant 4 (balances match history): account 74 balance 87654 but its ledger lines sum to 86358 (off by +1296)",
+    "Invariant 4 (balances match history): account 94 balance 92532 but its ledger lines sum to 89488 (off by +3044)",
+    "Invariant 4 (balances match history): account 212 balance 105039 but its ledger lines sum to 105496 (off by -457)",
+    "Invariant 4 (balances match history): account 230 balance 100965 but its ledger lines sum to 102603 (off by -1638)",
+    "Invariant 4 (balances match history): account 266 balance 115818 but its ledger lines sum to 115694 (off by +124)",
+    "Invariant 4 (balances match history): account 433 balance 100228 but its ledger lines sum to 99409 (off by +819)",
+    "Invariant 4 (balances match history): account 652 balance 104557 but its ledger lines sum to 108565 (off by -4008)",
+    "Invariant 4 (balances match history): account 669 balance 101031 but its ledger lines sum to 96847 (off by +4184)",
+    "Invariant 4 (balances match history): account 756 balance 91702 but its ledger lines sum to 93292 (off by -1590)",
+    "Invariant 4 (balances match history): account 825 balance 110958 but its ledger lines sum to 107208 (off by +3750)",
+    "Invariant 4 (balances match history): account 842 balance 116466 but its ledger lines sum to 112948 (off by +3518)",
+    "Invariant 4 (balances match history): account 915 balance 100769 but its ledger lines sum to 102580 (off by -1811)",
+    "Invariant 4 (balances match history): account 921 balance 104271 but its ledger lines sum to 103814 (off by +457)",
+    "Invariant 4 (balances match history): account 956 balance 90628 but its ledger lines sum to 88976 (off by +1652)",
+    "Invariant 4 (balances match history): account 968 balance 101541 but its ledger lines sum to 100315 (off by +1226)",
+    "Invariant 4 (balances match history): account 997 balance 99304 but its ledger lines sum to 97709 (off by +1595)",
+    "Invariant 6 (events match payments): payment 3798 committed but no event was published",
+    "Invariant 6 (events match payments): payment 3799 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4243 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4244 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4245 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4339 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4847 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4848 committed but no event was published",
+    "Invariant 6 (events match payments): payment 4849 committed but no event was published",
+    "Invariant 7 (no duplicate side effects): payment 3536 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 3537 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 3538 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 3540 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 3798 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 3799 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4243 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4244 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4245 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4339 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4847 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4848 committed but never notified",
+    "Invariant 7 (no duplicate side effects): payment 4849 committed but never notified"
+  ],
+  "notes": []
+}

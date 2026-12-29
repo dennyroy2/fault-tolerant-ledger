@@ -1,0 +1,6 @@
+run,seed,experiment,concurrency,accounts,duplicate_rate,duration_s,kills_ledger,kills_notification,requests,acked,retries,gave_up,payments,violations_total,inv1,inv2,inv3,inv4,inv5,inv6,inv7,money_delta,double_applied_requests,extra_payments,missing_acked,unbalanced_payments,balance_mismatches,overdrafts,missing_events,duplicate_events,phantom_events,missing_notifications,duplicate_notifications,phantom_notifications,run_seconds,notes
+1,100,v1-concurrency-only,20,10,0.05,30.0,0,0,8649,9021,89,0,9087,483,1,470,0,10,2,0,0,242966,470,494,0,0,10,2,0,0,0,0,0,0,39.4,
+2,101,v1-concurrency-only,20,10,0.05,30.0,0,0,10130,10557,51,0,10591,554,1,542,0,10,1,0,0,345907,542,549,0,0,10,1,0,0,0,0,0,0,39.5,
+3,102,v1-concurrency-only,20,10,0.05,30.0,0,0,8954,9274,64,0,9314,486,1,474,0,10,1,0,0,273677,474,483,0,0,10,1,0,0,0,0,0,0,38.7,
+4,103,v1-concurrency-only,20,10,0.05,30.0,0,0,1599,1659,397,0,1966,121,1,110,0,10,0,0,0,134963,110,373,0,0,10,0,0,0,0,0,0,0,69.9,
+5,104,v1-concurrency-only,20,10,0.05,30.0,0,0,7542,7803,96,0,7872,424,1,412,0,10,1,0,0,337449,412,442,0,0,10,1,0,0,0,0,0,0,39.1,

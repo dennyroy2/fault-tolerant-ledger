@@ -111,6 +111,22 @@ def cmd_crash(args) -> int:
     return 0 if result.report.ok else 1
 
 
+def cmd_campaign(args) -> int:
+    from .campaign import run_campaign
+    cfg = load_config(args)
+    print(f"Campaign {args.name!r}: {args.runs} runs from seed {args.seed}, {cfg.concurrency} clients x "
+          f"{cfg.duration_s:.0f}s, {cfg.accounts} accounts, faults={'off' if args.no_faults else args.kill}")
+    path = run_campaign(args.name, args.runs, args.seed, cfg, fault_config(args))
+    print(f"Results: {path}")
+    return 0
+
+
+def cmd_summarize(args) -> int:
+    from .summarize import summarize
+    print(summarize(args.csv))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -135,6 +151,17 @@ def main(argv: list[str] | None = None) -> int:
     add_fault_args(p)
     p.add_argument("--max", type=int, default=5, help="max violations to print per invariant")
     p.set_defaults(func=cmd_crash)
+
+    p = sub.add_parser("campaign", help="many crash runs, results to results/<name>/runs.csv (Step 16)")
+    p.add_argument("--name", required=True, help="experiment name; results go to results/<name>/")
+    p.add_argument("--runs", type=int, default=10)
+    add_load_args(p)
+    add_fault_args(p)
+    p.set_defaults(func=cmd_campaign)
+
+    p = sub.add_parser("summarize", help="Markdown summary of one or more campaign CSVs (Step 17)")
+    p.add_argument("csv", type=Path, nargs="+")
+    p.set_defaults(func=cmd_summarize)
 
     args = parser.parse_args(argv)
     return args.func(args)
