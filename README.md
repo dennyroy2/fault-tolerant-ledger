@@ -9,7 +9,7 @@ Version 1 is built the way most people would write it first: it works one
 request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 (in progress) fixes them one at a time.
 
-**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Steps 18–20 (row locks, idempotency keys, outbox) measured; Step 21 (idempotent consumer) built.
+**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Steps 18–21 (row locks, idempotency keys, outbox, idempotent consumer) measured. Step 22 (full v2 run) next.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -119,13 +119,16 @@ Same seeds, same load, same kill schedules as the v1 runs above.
 | **Step 18** (row locks) | Concurrency only | 5 | **124,388** | **$0.00** | 5,852 | **0** | **0** | 0 | 0 | **0** |
 | **Step 19** (+ idempotency keys) | Concurrency only | 5 | 111,935 | $0.00 | **0** | 0 | 0 | 0 | 0 | 0 |
 | **Step 20** (+ outbox) | Concurrency only | 5 | 112,566 | $0.00 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Step 21** (+ idempotent consumer) | Concurrency only | 5 | 112,507 | $0.00 | 0 | 0 | 0 | 0 | 0 | 0 |
 | v1 | Concurrency + crashes | 10 | 25,363 | +$13,835.18 | 1,503 | 100 | 5 | 15 | 0 | 4,659 |
 | **Step 18** (row locks) | Concurrency + crashes | 10 | **112,289** | **$0.00** | 5,421 | **0** | **0** | 77 | 521 | 3,776 |
 | **Step 19** (+ idempotency keys) | Concurrency + crashes | 10 | 96,620 | $0.00 | **0** | 0 | 0 | 58 | 634 | 3,824 |
 | **Step 20** (+ outbox) | Concurrency + crashes | 10 | 93,255 | $0.00 | 0 | 0 | 0 | **0** | 118 | 3,933 |
+| **Step 21** (+ idempotent consumer) | Concurrency + crashes | 10 | 100,425 | $0.00 | 0 | 0 | 0 | 0 | **0** | 3,864 |
 | v1 | Crashes, contention removed | 10 | 67,498 | +$726.59 | 81 | 188 | 0 | 119 | 8 | |
 | **Step 19** (+ idempotency keys) | Crashes, contention removed | 10 | 58,372 | $0.00 | **0** | 0 | 0 | 114 | 41 | 3,040 |
 | **Step 20** (+ outbox) | Crashes, contention removed | 10 | 64,761 | $0.00 | 0 | 0 | 0 | **0** | 403 | 3,030 |
+| **Step 21** (+ idempotent consumer) | Crashes, contention removed | 10 | 62,242 | $0.00 | 0 | 0 | 0 | 0 | **0** | 3,050 |
 
 **Step 18** ([D15](docs/decisions.md)): both accounts are locked with
 `SELECT ... FOR UPDATE`, lower id first, before the funds check, and V3 adds
@@ -152,6 +155,15 @@ events. As designed, the relay is at-least-once: in 2 runs a kill landed after
 Kafka's ack but before the batch was marked sent, so 51 events were sent twice.
 Every copy had the same `eventId`. Those copies are what Step 21's consumer
 deduplicates.
+
+**Step 21** ([D18](docs/decisions.md)): the consumer records each `eventId`
+in the same transaction as the notification and skips repeats. **0 duplicate
+notifications in 25 runs** (Step 20: 521). It skipped 1,164 redeliveries in
+the last campaign alone. **All seven invariants held in all 25 runs** under
+the current definition ([D19](docs/decisions.md)). Two isolated runs had
+75 resent Kafka copies, all deduplicated (0 duplicate notifications). Those
+two runs were measured with the older, copy-counting checker, so the CSV
+marks them as invariant 6 violations.
 
 ---
 

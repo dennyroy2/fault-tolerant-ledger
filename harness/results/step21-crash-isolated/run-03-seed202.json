@@ -1,0 +1,149 @@
+{
+  "seed": 202,
+  "load_config": {
+    "concurrency": 10,
+    "duration_s": 30.0,
+    "accounts": 1000,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.0,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 202
+  },
+  "kills": [
+    {
+      "service": "notification-service",
+      "at_s": 2.362,
+      "down_s": 1.438,
+      "killed_at_s": 2.365,
+      "restarted_at_s": 4.627
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 4.515,
+      "down_s": 1.676,
+      "killed_at_s": 4.516,
+      "restarted_at_s": 7.04
+    },
+    {
+      "service": "notification-service",
+      "at_s": 5.915,
+      "down_s": 1.737,
+      "killed_at_s": 5.916,
+      "restarted_at_s": 8.465
+    },
+    {
+      "service": "notification-service",
+      "at_s": 10.078,
+      "down_s": 0.649,
+      "killed_at_s": 10.083,
+      "restarted_at_s": 11.567
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 11.027,
+      "down_s": 1.836,
+      "killed_at_s": 11.029,
+      "restarted_at_s": 13.704
+    },
+    {
+      "service": "notification-service",
+      "at_s": 14.641,
+      "down_s": 1.169,
+      "killed_at_s": 14.642,
+      "restarted_at_s": 16.648
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 16.065,
+      "down_s": 1.852,
+      "killed_at_s": 16.068,
+      "restarted_at_s": 18.742
+    },
+    {
+      "service": "notification-service",
+      "at_s": 18.069,
+      "down_s": 1.939,
+      "killed_at_s": 18.07,
+      "restarted_at_s": 20.883
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 20.961,
+      "down_s": 1.961,
+      "killed_at_s": 20.963,
+      "restarted_at_s": 23.776
+    },
+    {
+      "service": "notification-service",
+      "at_s": 22.792,
+      "down_s": 1.09,
+      "killed_at_s": 22.793,
+      "restarted_at_s": 24.667
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 25.39,
+      "down_s": 1.301,
+      "killed_at_s": 25.39,
+      "restarted_at_s": 27.517
+    },
+    {
+      "service": "notification-service",
+      "at_s": 27.998,
+      "down_s": 1.936,
+      "killed_at_s": 27.998,
+      "restarted_at_s": 30.748
+    }
+  ],
+  "load": {
+    "requests": 5857,
+    "duplicate_sends": 0,
+    "attempts": 6147,
+    "acked": 5857,
+    "rejected": 0,
+    "gave_up": 0,
+    "retries": 290,
+    "timeouts": 30,
+    "connection_errors": 260,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 5857
+    }
+  },
+  "metrics": {
+    "accounts": 1000,
+    "total_balance": 100000000,
+    "total_opening": 100000000,
+    "money_delta": 0,
+    "payments": 5857,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 5857,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 5857,
+    "missing_events": 0,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 5857,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

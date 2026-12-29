@@ -334,9 +334,17 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Evidence when this was decided:** Step 20's isolated runs had 51 extra
   copies in 2 runs, on consecutive payment ids (one resent batch). A sample
   of 11,223 payments had 0 payments with more than one distinct eventId.
-- **Effect on earlier results:** none retroactively. v1 through Step 20 were
-  measured with the strict definition, and their CSVs are unchanged. Every
-  Step 21 run had 0 invariant 6 violations even under the strict definition.
+- **Effect on earlier results:** none retroactively. v1 through Step 21 were
+  measured with the strict definition, and their CSVs are unchanged.
+  *Correction:* when this entry was first written, all Step 21 runs so far
+  had 0 copies. Two later isolated runs (seeds 204 and 207) had 32 and 43
+  extra copies, flagged under the strict definition. Their Kafka data was
+  reset before the new checker existed, so the eventIds can't be rechecked
+  directly. But both runs had **0 duplicate notifications**, and the consumer
+  only drops a copy whose eventId it has already recorded, so every copy
+  reused an existing eventId. Under this definition those runs are clean.
+  Runs from Step 22 on record `duplicate_deliveries` and
+  `conflicting_events` directly.
 
 ---
 

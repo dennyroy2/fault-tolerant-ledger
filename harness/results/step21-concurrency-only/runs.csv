@@ -1,0 +1,6 @@
+run,seed,experiment,concurrency,accounts,duplicate_rate,duration_s,kills_ledger,kills_notification,requests,acked,retries,gave_up,payments,violations_total,inv1,inv2,inv3,inv4,inv5,inv6,inv7,money_delta,double_applied_requests,extra_payments,missing_acked,unbalanced_payments,balance_mismatches,overdrafts,missing_events,duplicate_events,phantom_events,missing_notifications,duplicate_notifications,phantom_notifications,run_seconds,notes
+1,100,step21-concurrency-only,20,10,0.05,30.0,0,0,21535,22138,0,0,21109,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39.1,
+2,101,step21-concurrency-only,20,10,0.05,30.0,0,0,23988,24843,0,0,23595,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,38.8,
+3,102,step21-concurrency-only,20,10,0.05,30.0,0,0,23224,23854,0,0,22735,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39.0,
+4,103,step21-concurrency-only,20,10,0.05,30.0,0,0,22207,22958,0,0,21863,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,38.9,
+5,104,step21-concurrency-only,20,10,0.05,30.0,0,0,23565,24359,0,0,23205,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39.0,
