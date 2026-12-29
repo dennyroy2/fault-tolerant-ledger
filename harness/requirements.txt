@@ -1,0 +1,6 @@
+# Crash harness dependencies (Python 3.12+). Install with:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+httpx==0.28.1            # async HTTP client for the load generator
+psycopg[binary]==3.2.9   # PostgreSQL driver for the invariant checker
+confluent-kafka==2.10.0  # Kafka client (librdkafka) to read events and consumer lag
+pytest==8.4.1
