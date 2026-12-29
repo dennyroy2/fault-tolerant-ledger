@@ -1,0 +1,101 @@
+{
+  "seed": 4,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 30.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 4
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 9.853,
+      "down_s": 1.086,
+      "killed_at_s": 9.855,
+      "restarted_at_s": 11.777
+    },
+    {
+      "service": "notification-service",
+      "at_s": 9.599,
+      "down_s": 2.342,
+      "killed_at_s": 9.601,
+      "restarted_at_s": 12.941
+    },
+    {
+      "service": "notification-service",
+      "at_s": 18.094,
+      "down_s": 1.01,
+      "killed_at_s": 18.097,
+      "restarted_at_s": 19.919
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 19.658,
+      "down_s": 2.47,
+      "killed_at_s": 19.66,
+      "restarted_at_s": 22.952
+    },
+    {
+      "service": "notification-service",
+      "at_s": 24.731,
+      "down_s": 2.275,
+      "killed_at_s": 24.737,
+      "restarted_at_s": 27.806
+    }
+  ],
+  "load": {
+    "requests": 13112,
+    "duplicate_sends": 657,
+    "attempts": 14033,
+    "acked": 13586,
+    "rejected": 183,
+    "gave_up": 0,
+    "retries": 264,
+    "timeouts": 22,
+    "connection_errors": 242,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 13586,
+      "422": 183
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 12939,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 13586,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 12939,
+    "missing_events": 0,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 12939,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

@@ -1,0 +1,11 @@
+run,seed,experiment,concurrency,accounts,duplicate_rate,duration_s,kills_ledger,kills_notification,requests,acked,retries,gave_up,payments,violations_total,inv1,inv2,inv3,inv4,inv5,inv6,inv7,money_delta,double_applied_requests,extra_payments,missing_acked,unbalanced_payments,balance_mismatches,overdrafts,missing_events,duplicate_events,phantom_events,missing_notifications,duplicate_notifications,phantom_notifications,run_seconds,notes
+1,1,step20-crash,20,10,0.05,30.0,3,4,10756,11048,398,0,10542,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,56.9,
+2,2,step20-crash,20,10,0.05,30.0,3,3,10668,11032,358,0,10481,19,0,0,0,0,0,0,19,0,0,0,0,0,0,0,0,0,0,0,19,0,48.3,
+3,3,step20-crash,20,10,0.05,30.0,3,4,7779,8124,366,0,7715,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48.0,
+4,4,step20-crash,20,10,0.05,30.0,2,3,13112,13586,264,0,12939,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,49.0,
+5,5,step20-crash,20,10,0.05,30.0,3,3,9381,9773,366,0,9326,15,0,0,0,0,0,0,15,0,0,0,0,0,0,0,0,0,0,0,15,0,45.5,
+6,6,step20-crash,20,10,0.05,30.0,4,3,6678,6972,549,0,6589,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,47.5,
+7,7,step20-crash,20,10,0.05,30.0,3,4,12637,13125,343,0,12522,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,54.8,
+8,8,step20-crash,20,10,0.05,30.0,4,2,7790,7989,536,0,7655,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,41.2,
+9,9,step20-crash,20,10,0.05,30.0,3,4,7124,7486,373,0,7094,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48.9,
+10,10,step20-crash,20,10,0.05,30.0,3,3,8474,8777,380,0,8392,84,0,0,0,0,0,0,84,0,0,0,0,0,0,0,0,0,0,0,84,0,43.0,

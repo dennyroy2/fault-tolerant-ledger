@@ -1,0 +1,124 @@
+{
+  "seed": 5,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 30.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 5
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 6.201,
+      "down_s": 1.248,
+      "killed_at_s": 6.204,
+      "restarted_at_s": 8.293
+    },
+    {
+      "service": "notification-service",
+      "at_s": 5.274,
+      "down_s": 2.918,
+      "killed_at_s": 5.276,
+      "restarted_at_s": 9.047
+    },
+    {
+      "service": "notification-service",
+      "at_s": 14.142,
+      "down_s": 1.006,
+      "killed_at_s": 14.143,
+      "restarted_at_s": 16.017
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 13.756,
+      "down_s": 2.082,
+      "killed_at_s": 13.761,
+      "restarted_at_s": 16.668
+    },
+    {
+      "service": "notification-service",
+      "at_s": 21.64,
+      "down_s": 2.572,
+      "killed_at_s": 21.642,
+      "restarted_at_s": 25.025
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 24.468,
+      "down_s": 1.738,
+      "killed_at_s": 24.47,
+      "restarted_at_s": 27.045
+    }
+  ],
+  "load": {
+    "requests": 9381,
+    "duplicate_sends": 448,
+    "attempts": 10195,
+    "acked": 9773,
+    "rejected": 56,
+    "gave_up": 0,
+    "retries": 366,
+    "timeouts": 61,
+    "connection_errors": 305,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 9773,
+      "422": 56
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 9326,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 9773,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 9326,
+    "missing_events": 0,
+    "duplicate_events": 0,
+    "phantom_events": 0,
+    "notifications": 9341,
+    "missing_notifications": 0,
+    "duplicate_notifications": 15,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 15
+  },
+  "violations": [
+    "Invariant 7 (no duplicate side effects): payment 2881 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2882 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2883 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2884 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2885 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2886 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2888 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2890 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2891 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2898 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2904 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2907 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2908 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2909 notified 2 times (expected 1)",
+    "Invariant 7 (no duplicate side effects): payment 2911 notified 2 times (expected 1)"
+  ],
+  "notes": []
+}
