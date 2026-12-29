@@ -80,6 +80,8 @@ def reset() -> None:
             conn.execute("TRUNCATE outbox RESTART IDENTITY")
         if conn.execute("SELECT to_regclass('notification.notifications')").fetchone()[0]:
             conn.execute("TRUNCATE notification.notifications RESTART IDENTITY")
+        if conn.execute("SELECT to_regclass('notification.processed_events')").fetchone()[0]:   # Step 21+
+            conn.execute("TRUNCATE notification.processed_events")
     _reset_kafka()
     compose("up", "-d", *APP_SERVICES)
     wait_healthy()

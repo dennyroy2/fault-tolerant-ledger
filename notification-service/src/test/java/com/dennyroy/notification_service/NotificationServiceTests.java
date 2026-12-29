@@ -83,18 +83,77 @@ class NotificationServiceTests {
         assertThat((String) row[3]).contains("received $12.34 from account 1");
     }
 
+    /** Publishes an event with an explicit Kafka key (the key picks the partition). */
+    private void publish(PaymentCompletedEvent event, String key) throws Exception {
+        kafka.send(PaymentCompletedListener.TOPIC, key, json.writeValueAsString(event)).get();
+    }
+
+    private int processedMarkersFor(UUID eventId) {
+        return jdbc.sql("SELECT count(*) FROM notification.processed_events WHERE event_id = :e")
+                .param("e", eventId)
+                .query(Integer.class)
+                .single();
+    }
+
     /**
-     * Documents the v1 flaw instead of hiding it: the same event delivered
-     * twice produces two notifications (invariant 7 broken). Step 21 flips this
-     * assertion to exactly one.
+     * Step 21 (was v1FlawDuplicateDeliveryCreatesDuplicateNotification, which
+     * expected 2): the same event delivered three times produces exactly one
+     * notification.
+     *
+     * To know the duplicates have been consumed (rather than just "not yet"),
+     * a sentinel event is sent afterwards with the same Kafka key. Same key
+     * means same partition, and a partition is consumed in order, so once the
+     * sentinel's notification exists, every copy before it has been handled.
      */
     @Test
-    void v1FlawDuplicateDeliveryCreatesDuplicateNotification() throws Exception {
+    void duplicateDeliveriesOfAnEventCreateExactlyOneNotification() throws Exception {
         var event = newEvent(500);
+        String key = Long.toString(event.paymentId());
 
-        publish(event);
-        publish(event);
+        publish(event, key);
+        publish(event, key);
+        publish(event, key);
+        var sentinel = newEvent(1);
+        publish(sentinel, key);
 
-        await().atMost(Duration.ofSeconds(20)).until(() -> notificationsFor(event.paymentId()) == 2);
+        await().atMost(Duration.ofSeconds(20)).until(() -> notificationsFor(sentinel.paymentId()) == 1);
+        assertThat(notificationsFor(event.paymentId())).isEqualTo(1);
+        assertThat(processedMarkersFor(event.eventId())).isEqualTo(1);
+    }
+
+    @Test
+    void manyEventsEachDeliveredSeveralTimesInterleaved() throws Exception {
+        // 30 events, each sent 3 times in the order e1 e2 ... e30 e1 e2 ...,
+        // all on one key (one partition), followed by a sentinel.
+        String key = "interleaved-" + UUID.randomUUID();
+        var events = new java.util.ArrayList<PaymentCompletedEvent>();
+        for (int i = 0; i < 30; i++) {
+            events.add(newEvent(100 + i));
+        }
+        for (int round = 0; round < 3; round++) {
+            for (var e : events) {
+                publish(e, key);
+            }
+        }
+        var sentinel = newEvent(1);
+        publish(sentinel, key);
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> notificationsFor(sentinel.paymentId()) == 1);
+        assertThat(events).allSatisfy(e -> assertThat(notificationsFor(e.paymentId())).isEqualTo(1));
+    }
+
+    @Test
+    void sameContentWithANewEventIdIsANewNotification() throws Exception {
+        // Dedupe is on eventId, not on payload: a genuinely new event is
+        // handled even if it looks identical to an old one.
+        var first = newEvent(700);
+        var second = new PaymentCompletedEvent(UUID.randomUUID(), first.paymentId(), first.requestId(),
+                first.fromAccountId(), first.toAccountId(), first.amount(), first.completedAt());
+        String key = Long.toString(first.paymentId());
+
+        publish(first, key);
+        publish(second, key);
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> notificationsFor(first.paymentId()) == 2);
     }
 }

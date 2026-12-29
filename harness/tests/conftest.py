@@ -44,7 +44,7 @@ def test_dsn():
 def conn(test_dsn):
     with psycopg.connect(test_dsn, autocommit=True) as c:
         c.execute("TRUNCATE outbox, idempotency_keys, ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
-        c.execute("TRUNCATE notification.notifications RESTART IDENTITY")
+        c.execute("TRUNCATE notification.notifications, notification.processed_events RESTART IDENTITY")
         yield c
 
 

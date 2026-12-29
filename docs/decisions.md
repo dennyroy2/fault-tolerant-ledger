@@ -281,6 +281,33 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Cost:** published rows accumulate. A cleanup job that deletes old
   published rows comes later.
 
+## D18. Idempotent consumer: processed_events marker in the same transaction as the side effect
+
+- **Status:** Decided (Phase 3, Step 21). Supersedes the consumer part of D12.
+- **Chosen:** `notification.processed_events (event_id PRIMARY KEY)` (V2 of
+  notification-service). For each event, one transaction does
+  `INSERT ... ON CONFLICT DO NOTHING` on the event id and writes the
+  notification only if the insert went through. The Kafka offset is still
+  committed after the listener returns.
+- **Rejected:**
+  - (a) `UNIQUE (event_id)` on `notifications`: it works for this one table,
+    but a consumer with several side effects, or one that isn't a row, needs
+    a separate marker anyway.
+  - (b) Kafka exactly-once (transactional consume-transform-produce): it only
+    covers writes *to Kafka*, not to PostgreSQL.
+  - (c) Committing the offset before handling (at-most-once): it trades
+    duplicates for lost notifications.
+  - (d) Deduplicating on `paymentId`: it works today (one event per payment),
+    but it would wrongly drop a future second event type for the same payment.
+    `eventId` is the identity of a message (D13).
+- **Why:** With the outbox (D17) delivery is at-least-once from both ends: the
+  producer can resend and Kafka can redeliver. Making the *effect* idempotent
+  is what turns that into exactly-once *processing*. The marker and the
+  notification commit together, so there's no state where one exists without
+  the other.
+- **Cost:** one small row per event, kept forever for now. Markers older than
+  the topic's retention can't be redelivered and could be deleted.
+
 ---
 
 ## Open decisions (settle before the step noted)
