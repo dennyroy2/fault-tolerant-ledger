@@ -1,13 +1,49 @@
 package com.dennyroy.ledger_service;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import com.dennyroy.ledger_service.smoke.KafkaSmokeCheck;
+
+/**
+ * Phase 0 integration test: the whole app starts against real PostgreSQL and
+ * Kafka containers (no mocks), Flyway migrations run, and Kafka round-trips.
+ */
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class LedgerServiceApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
+    @Autowired
+    JdbcClient jdbc;
 
+    @Autowired
+    KafkaSmokeCheck kafkaSmokeCheck;
+
+    @Test
+    void contextLoads() {
+        // Passing means every bean was created: DataSource, Flyway, Kafka, web layer.
+    }
+
+    @Test
+    void flywayMigrationsWereApplied() {
+        Integer applied = jdbc.sql("SELECT count(*) FROM flyway_schema_history WHERE success")
+                .query(Integer.class)
+                .single();
+
+        assertThat(applied).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void kafkaMessageMakesRoundTrip() throws InterruptedException {
+        assertThat(kafkaSmokeCheck.awaitReceived(Duration.ofSeconds(30)))
+                .as("smoke-test message should be consumed within 30s")
+                .isTrue();
+    }
 }
