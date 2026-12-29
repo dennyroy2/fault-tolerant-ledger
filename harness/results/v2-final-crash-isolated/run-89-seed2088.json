@@ -1,0 +1,102 @@
+{
+  "seed": 2088,
+  "load_config": {
+    "concurrency": 10,
+    "duration_s": 15.0,
+    "accounts": 1000,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.0,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 2088
+  },
+  "kills": [
+    {
+      "service": "notification-service",
+      "at_s": 2.31,
+      "down_s": 0.805,
+      "killed_at_s": 2.311,
+      "restarted_at_s": 3.899
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 4.761,
+      "down_s": 1.325,
+      "killed_at_s": 4.763,
+      "restarted_at_s": 6.949
+    },
+    {
+      "service": "notification-service",
+      "at_s": 7.943,
+      "down_s": 1.458,
+      "killed_at_s": 7.945,
+      "restarted_at_s": 10.201
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 10.845,
+      "down_s": 1.539,
+      "killed_at_s": 10.847,
+      "restarted_at_s": 13.183
+    },
+    {
+      "service": "notification-service",
+      "at_s": 14.165,
+      "down_s": 1.308,
+      "killed_at_s": 14.166,
+      "restarted_at_s": 16.327
+    }
+  ],
+  "load": {
+    "requests": 6855,
+    "duplicate_sends": 0,
+    "attempts": 6955,
+    "acked": 6855,
+    "rejected": 0,
+    "gave_up": 0,
+    "retries": 100,
+    "timeouts": 20,
+    "connection_errors": 80,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 6855
+    }
+  },
+  "metrics": {
+    "accounts": 1000,
+    "total_balance": 100000000,
+    "total_opening": 100000000,
+    "money_delta": 0,
+    "payments": 6855,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 6855,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 6855,
+    "missing_events": 0,
+    "phantom_events": 0,
+    "conflicting_events": 0,
+    "duplicate_deliveries": 0,
+    "duplicate_events": 0,
+    "notifications": 6855,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

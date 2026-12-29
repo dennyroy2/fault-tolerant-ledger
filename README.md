@@ -7,9 +7,10 @@ concurrent payments at it while killing it at random moments.
 
 Version 1 is built the way most people would write it first: it works one
 request at a time and is wrong under concurrency and crashes. The harness
-catches each failure. Version 2 (in progress) fixes them one at a time.
+catches each failure. Version 2 fixes them one at a time, and the same
+harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). Phase 3 fixes in progress: Steps 18–21 (row locks, idempotency keys, outbox, idempotent consumer) measured. Step 22 (full v2 run) next.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 (nightly CI crash run) next.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -164,6 +165,54 @@ the current definition ([D19](docs/decisions.md)). Two isolated runs had
 75 resent Kafka copies, all deduplicated (0 duplicate notifications). Those
 two runs were measured with the older, copy-counting checker, so the CSV
 marks them as invariant 6 violations.
+
+## v2 final results: v1 next to v2
+
+**200 runs, 859 kills, 1,018,859 payments. No run violated any invariant.**
+
+| | v1 | v2 |
+|---|---:|---:|
+| Crash runs | 20 | **200** |
+| Kills (ledger + notification service) | 184 | **859** |
+| Payments committed | 92,861 | **1,018,859** |
+| Runs with any violation | 20/20 | **0/200** |
+| Money created or destroyed | +$14,561.77 | **$0.00** |
+| Requests charged twice+ | 1,584 | **0** |
+| Acknowledged payments missing | 0 | **0** |
+| Balances ≠ history | 288 | **0** |
+| Overdrafts | 5 | **0** |
+| Lost events | 134 | **0** |
+| Duplicate notifications | 8 | **0** |
+| Clients that gave up (30 attempts) | 0 | **0** |
+
+(v1 column: the two crash experiments above, `v1-crash` + `v1-crash-isolated`.
+The no-crash v1 experiment is left out because v2's final run only did crash
+experiments.)
+
+| Experiment | Runs | Seeds | Kills | Payments | Runs with any violation | Client retries | Duplicate deliveries (deduplicated) |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Concurrency + crashes (20 clients, 10 accounts, 5% duplicate sends, kills every 4–10 s) | 100 | 1000–1099 | 266 | 580,330 | **0/100** | 16,246 | 31 (2 runs) |
+| Crashes, contention removed (10 clients, 1,000 accounts, kills every 2–5 s) | 100 | 2000–2099 | 593 | 438,529 | **0/100** | 14,772 | 398 (9 runs) |
+
+Each of the seven invariants was violated in **0/200** runs. There were no
+phantom events or notifications, and no two events claimed the same payment
+with different `eventId`s.
+
+**Duplicate deliveries are expected and harmless.** The outbox relay is
+at-least-once (D17): if the ledger is killed after Kafka acknowledges a batch
+but before the batch is marked sent, the restarted relay sends it again with
+the same `eventId`s. That happened in 11 of 200 runs (429 copies). The
+consumer skipped every one (D18), so no notification was duplicated.
+Invariant 6 counts distinct events, not copies (D19).
+
+**About the scale.** The roadmap asked for thousands of runs. This is 200
+runs of 15 s of load each (v1's runs were 30 s), about 1.8 hours in total on
+a laptop. That's 10× v1's crash runs and 11× its payments. Step 23 adds a
+shorter version every night in CI, which will add more runs over time.
+
+Raw data: [`v2-final-crash/runs.csv`](harness/results/v2-final-crash/runs.csv),
+[`v2-final-crash-isolated/runs.csv`](harness/results/v2-final-crash-isolated/runs.csv),
+plus one JSON per run with the kill schedule and every checker result.
 
 ---
 

@@ -1,0 +1,109 @@
+{
+  "seed": 2097,
+  "load_config": {
+    "concurrency": 10,
+    "duration_s": 15.0,
+    "accounts": 1000,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.0,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 2097
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 2.653,
+      "down_s": 0.766,
+      "killed_at_s": 2.655,
+      "restarted_at_s": 4.261
+    },
+    {
+      "service": "notification-service",
+      "at_s": 4.505,
+      "down_s": 1.8,
+      "killed_at_s": 4.507,
+      "restarted_at_s": 7.105
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 6.166,
+      "down_s": 1.442,
+      "killed_at_s": 6.167,
+      "restarted_at_s": 8.436
+    },
+    {
+      "service": "notification-service",
+      "at_s": 10.906,
+      "down_s": 0.522,
+      "killed_at_s": 10.908,
+      "restarted_at_s": 12.301
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 10.177,
+      "down_s": 1.833,
+      "killed_at_s": 10.179,
+      "restarted_at_s": 12.879
+    },
+    {
+      "service": "notification-service",
+      "at_s": 13.817,
+      "down_s": 0.559,
+      "killed_at_s": 13.819,
+      "restarted_at_s": 15.21
+    }
+  ],
+  "load": {
+    "requests": 2342,
+    "duplicate_sends": 0,
+    "attempts": 2462,
+    "acked": 2342,
+    "rejected": 0,
+    "gave_up": 0,
+    "retries": 120,
+    "timeouts": 20,
+    "connection_errors": 100,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 2342
+    }
+  },
+  "metrics": {
+    "accounts": 1000,
+    "total_balance": 100000000,
+    "total_opening": 100000000,
+    "money_delta": 0,
+    "payments": 2342,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 2342,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 2342,
+    "missing_events": 0,
+    "phantom_events": 0,
+    "conflicting_events": 0,
+    "duplicate_deliveries": 0,
+    "duplicate_events": 0,
+    "notifications": 2342,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

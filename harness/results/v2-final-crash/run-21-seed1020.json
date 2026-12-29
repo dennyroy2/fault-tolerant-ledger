@@ -1,0 +1,89 @@
+{
+  "seed": 1020,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 15.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 1020
+  },
+  "kills": [
+    {
+      "service": "notification-service",
+      "at_s": 5.7,
+      "down_s": 1.199,
+      "killed_at_s": 5.703,
+      "restarted_at_s": 7.693
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 8.216,
+      "down_s": 0.562,
+      "killed_at_s": 8.221,
+      "restarted_at_s": 9.599
+    },
+    {
+      "service": "notification-service",
+      "at_s": 11.501,
+      "down_s": 2.086,
+      "killed_at_s": 11.509,
+      "restarted_at_s": 14.404
+    }
+  ],
+  "load": {
+    "requests": 7534,
+    "duplicate_sends": 368,
+    "attempts": 7990,
+    "acked": 7862,
+    "rejected": 40,
+    "gave_up": 0,
+    "retries": 88,
+    "timeouts": 22,
+    "connection_errors": 66,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 7862,
+      "422": 40
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 7498,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 7862,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 7498,
+    "missing_events": 0,
+    "phantom_events": 0,
+    "conflicting_events": 0,
+    "duplicate_deliveries": 0,
+    "duplicate_events": 0,
+    "notifications": 7498,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}

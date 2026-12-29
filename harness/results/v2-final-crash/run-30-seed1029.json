@@ -1,0 +1,96 @@
+{
+  "seed": 1029,
+  "load_config": {
+    "concurrency": 20,
+    "duration_s": 15.0,
+    "accounts": 10,
+    "opening_balance": 100000,
+    "max_amount": 5000,
+    "duplicate_rate": 0.05,
+    "request_timeout_s": 2.0,
+    "max_attempts": 30,
+    "seed": 1029
+  },
+  "kills": [
+    {
+      "service": "ledger-service",
+      "at_s": 4.875,
+      "down_s": 0.841,
+      "killed_at_s": 4.878,
+      "restarted_at_s": 6.538
+    },
+    {
+      "service": "notification-service",
+      "at_s": 4.997,
+      "down_s": 2.038,
+      "killed_at_s": 4.999,
+      "restarted_at_s": 7.819
+    },
+    {
+      "service": "ledger-service",
+      "at_s": 11.504,
+      "down_s": 0.5,
+      "killed_at_s": 11.507,
+      "restarted_at_s": 12.8
+    },
+    {
+      "service": "notification-service",
+      "at_s": 12.416,
+      "down_s": 2.574,
+      "killed_at_s": 12.418,
+      "restarted_at_s": 15.812
+    }
+  ],
+  "load": {
+    "requests": 4448,
+    "duplicate_sends": 224,
+    "attempts": 4861,
+    "acked": 4590,
+    "rejected": 82,
+    "gave_up": 0,
+    "retries": 189,
+    "timeouts": 42,
+    "connection_errors": 147,
+    "server_errors": 0,
+    "status_counts": {
+      "201": 4590,
+      "422": 82
+    }
+  },
+  "metrics": {
+    "accounts": 10,
+    "total_balance": 1000000,
+    "total_opening": 1000000,
+    "money_delta": 0,
+    "payments": 4368,
+    "double_applied_requests": 0,
+    "extra_payments": 0,
+    "acked": 4590,
+    "missing_acked": 0,
+    "unbalanced_payments": 0,
+    "balance_mismatches": 0,
+    "overdrafts": 0,
+    "events": 4368,
+    "missing_events": 0,
+    "phantom_events": 0,
+    "conflicting_events": 0,
+    "duplicate_deliveries": 0,
+    "duplicate_events": 0,
+    "notifications": 4368,
+    "missing_notifications": 0,
+    "duplicate_notifications": 0,
+    "phantom_notifications": 0,
+    "unpublished_outbox": 0
+  },
+  "violation_counts": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+  },
+  "violations": [],
+  "notes": []
+}
