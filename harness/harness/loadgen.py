@@ -85,7 +85,8 @@ class _Run:
             if attempt > 1:
                 s.retries += 1
             try:
-                r = await client.post("/payments", json=body, timeout=cfg.request_timeout_s)
+                r = await client.post("/payments", json=body, timeout=cfg.request_timeout_s,
+                                      headers={"X-Client-Id": f"harness-c{cid}"})
             except httpx.TimeoutException:
                 s.timeouts += 1
                 outcome = "timeout"

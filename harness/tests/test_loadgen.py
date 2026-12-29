@@ -17,6 +17,7 @@ def fake_ledger(fail_first_attempts: int = 0):
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
+        body["_client_id"] = request.headers.get("X-Client-Id")  # recorded for the tests, not sent
         seen.append(body)
         n = attempts[body["requestId"]] = attempts.get(body["requestId"], 0) + 1
         if n <= fail_first_attempts:
@@ -72,3 +73,17 @@ def test_same_seed_generates_the_same_payments(tmp_path):
 
     assert first_payments(3) == first_payments(3)
     assert first_payments(3) != first_payments(4)
+
+
+def test_every_request_carries_its_clients_id(tmp_path):
+    # Step 19: idempotency keys are scoped per client (X-Client-Id), so retries
+    # and duplicate sends must come from the same client id as the original.
+    transport, seen = fake_ledger(fail_first_attempts=1)
+    run(LoadConfig(concurrency=3, duration_s=0.1, duplicate_rate=0.5, seed=7), transport, tmp_path)
+
+    by_request = {}
+    for body in seen:
+        by_request.setdefault(body["requestId"], set()).add(body["_client_id"])
+    assert all(len(ids) == 1 and None not in ids for ids in by_request.values())
+    # requestId "s7-c<n>-<seq>" comes from client n, header "harness-c<n>".
+    assert all(ids == {"harness-" + rid.split("-")[1]} for rid, ids in by_request.items())

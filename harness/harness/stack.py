@@ -75,7 +75,7 @@ def reset() -> None:
     compose("stop", *APP_SERVICES)
     with psycopg.connect(config.PG_DSN, autocommit=True) as conn:
         if conn.execute("SELECT to_regclass('public.payments')").fetchone()[0]:
-            conn.execute("TRUNCATE ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
+            conn.execute("TRUNCATE idempotency_keys, ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
         if conn.execute("SELECT to_regclass('notification.notifications')").fetchone()[0]:
             conn.execute("TRUNCATE notification.notifications RESTART IDENTITY")
     _reset_kafka()

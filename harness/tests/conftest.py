@@ -43,7 +43,7 @@ def test_dsn():
 @pytest.fixture
 def conn(test_dsn):
     with psycopg.connect(test_dsn, autocommit=True) as c:
-        c.execute("TRUNCATE ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE idempotency_keys, ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
         c.execute("TRUNCATE notification.notifications RESTART IDENTITY")
         yield c
 

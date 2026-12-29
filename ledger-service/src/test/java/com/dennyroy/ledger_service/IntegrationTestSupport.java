@@ -39,8 +39,20 @@ public abstract class IntegrationTestSupport {
                 .build();
     }
 
+    /** The client id sent by {@link #post(String, Object)} (X-Client-Id, Step 19). */
+    protected static final String TEST_CLIENT = "test-client";
+
     protected ResponseEntity<Map<String, Object>> post(String path, Object body) {
-        return http.post().uri(path).body(body).retrieve().toEntity(JSON_OBJECT);
+        return post(path, body, TEST_CLIENT);
+    }
+
+    /** POST as a given client; {@code clientId == null} sends no X-Client-Id header. */
+    protected ResponseEntity<Map<String, Object>> post(String path, Object body, String clientId) {
+        var request = http.post().uri(path).body(body);
+        if (clientId != null) {
+            request = request.header("X-Client-Id", clientId);
+        }
+        return request.retrieve().toEntity(JSON_OBJECT);
     }
 
     protected ResponseEntity<Map<String, Object>> get(String path) {

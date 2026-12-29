@@ -150,7 +150,10 @@ docker compose --profile apps up -d --build
 curl -s -X POST localhost:8080/accounts -H 'Content-Type: application/json' \
      -d '{"ownerClient":"alice","openingBalance":10000}'
 curl -s -X POST localhost:8080/payments -H 'Content-Type: application/json' \
+     -H 'X-Client-Id: alice-app' \
      -d '{"requestId":"r1","fromAccountId":1,"toAccountId":2,"amount":2550}'
+# Send the same request again: same response, header "Idempotent-Replayed: true",
+# no money moved.
 ```
 
 ### The harness

@@ -206,14 +206,48 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
   payments touching the same account run one after another. That's the
   "hot account" limit Phase 5 measures.
 
+## D16. Idempotency keys: per client, stored result, claimed first in the payment transaction (resolves O2)
+
+- **Status:** Decided (Phase 3, Step 19). Supersedes the request-id part of D12.
+- **Chosen:**
+  - **Scope:** `(client_id, request_id)` is unique. The client is identified by
+    an `X-Client-Id` header, which Phase 4's authentication will replace.
+    `requestId` and `X-Client-Id` are both required.
+  - **Storage:** an `idempotency_keys` table (V4) holds the key, the request's
+    parameters, and the result. A `COMPLETED` result points at the payment.
+    An `INSUFFICIENT_FUNDS` result keeps the balance that was seen.
+  - **Flow:** the first statement of the payment transaction is
+    `INSERT ... ON CONFLICT DO NOTHING` on the key. If it inserts, this request
+    owns the key, makes the payment, and records the result in the same
+    transaction. If it conflicts, the stored result is returned (a 201 with the
+    same body, or the same 422), with `Idempotent-Replayed: true`. No money
+    moves and no event is published.
+  - **Same key, different payment** (other accounts or amount): 422
+    `idempotency-key-reused`.
+  - **Failures that roll back** (unknown account, crash before commit) leave
+    no key, so the retry runs for real.
+- **Rejected:**
+  - (a) Globally unique request IDs: two unrelated clients both sending `r1`
+    would collide.
+  - (b) A plain `UNIQUE` constraint on `payments.request_id`, catching the
+    violation: a repeat would get an error instead of the original response,
+    and refusals (422) couldn't be stored at all.
+  - (c) Checking for the key with a `SELECT` before inserting: two identical
+    requests can both see "not there" and both pay. The unique index wait is
+    what serialises them.
+  - (d) A separate "in progress" status committed before the payment: needed
+    only when the work spans several transactions or systems, which this
+    doesn't (yet).
+- **Why:** The key and the money movement are committed atomically, so there's
+  no window where one exists without the other. A crash before commit loses
+  both, and the retry pays. A crash after commit keeps both, and the retry gets
+  the stored answer. That covers all three causes of F3: duplicate sends,
+  retries after a crash ate the response, and retries after a client timeout.
+- **Cost:** one extra row per payment, and keys are kept forever for now.
+  Real APIs expire them after about 24 h. That's a later cleanup job.
+
 ---
 
 ## Open decisions (settle before the step noted)
 
-## O2. Idempotency key scope (before Step 19)
-
-- **Options:** request ID unique (a) globally, or (b) per client
-  (`UNIQUE (client_id, request_id)`).
-- **Leaning:** (b). Two independent clients can't collide by accident, and it
-  matches how real payment APIs scope idempotency keys. Needs Phase 4's client
-  identity to be fully meaningful.
+None right now.

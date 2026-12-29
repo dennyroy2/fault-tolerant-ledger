@@ -4,12 +4,15 @@ import java.net.URI;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.dennyroy.ledger_service.payment.IdempotencyKeyReusedException;
 import com.dennyroy.ledger_service.payment.InsufficientFundsException;
 import com.dennyroy.ledger_service.payment.InvalidPaymentException;
+import com.dennyroy.ledger_service.payment.PaymentController;
 
 /**
  * Turns exceptions into RFC 7807 "problem details" responses
@@ -30,8 +33,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(InsufficientFundsException.class)
-    ProblemDetail handleInsufficientFunds(InsufficientFundsException ex) {
-        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient-funds", "Insufficient funds", ex.getMessage());
+    ResponseEntity<ProblemDetail> handleInsufficientFunds(InsufficientFundsException ex) {
+        var body = problem(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient-funds", "Insufficient funds", ex.getMessage());
+        var response = ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT);
+        if (ex.replayed()) {
+            response.header(PaymentController.REPLAYED_HEADER, "true");
+        }
+        return response.body(body);
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail handleIdempotencyKeyReused(IdempotencyKeyReusedException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-reused", "Idempotency key reused", ex.getMessage());
     }
 
     @ExceptionHandler(InvalidPaymentException.class)
