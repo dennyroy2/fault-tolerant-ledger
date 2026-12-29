@@ -18,6 +18,12 @@ spring:
     consumer:
       group-id: notification-service
       auto-offset-reset: earliest # a brand-new group starts from the oldest event
+      properties:
+        # After a SIGKILL the dead consumer never says goodbye; the broker only
+        # notices once its session times out (default 45s). 10s keeps
+        # crash-recovery quick for the harness.
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
 
 management:
   endpoint:
