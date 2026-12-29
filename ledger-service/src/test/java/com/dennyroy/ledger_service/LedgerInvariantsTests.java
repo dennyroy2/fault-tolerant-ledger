@@ -1,9 +1,11 @@
 package com.dennyroy.ledger_service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,9 +59,21 @@ class LedgerInvariantsTests extends IntegrationTestSupport {
     @Test
     void reportsOverdraft() {
         long id = insertAccountWithOpeningBalance(0);
+        // V3's CHECK (balance >= 0) would refuse this corruption, so drop it
+        // first. DDL is transactional in PostgreSQL: the rollback restores it.
+        jdbc.sql("ALTER TABLE accounts DROP CONSTRAINT accounts_balance_non_negative").update();
         jdbc.sql("UPDATE accounts SET balance = -1 WHERE id = :id").param("id", id).update();
 
         assertThat(invariants.violations())
                 .anySatisfy(v -> assertThat(v).startsWith("Invariant 5").contains("account " + id));
+    }
+
+    @Test
+    void databaseRejectsANegativeBalance() {
+        long id = insertAccountWithOpeningBalance(0);
+
+        assertThatThrownBy(() -> jdbc.sql("UPDATE accounts SET balance = -1 WHERE id = :id").param("id", id).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("accounts_balance_non_negative");
     }
 }

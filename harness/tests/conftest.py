@@ -46,3 +46,14 @@ def conn(test_dsn):
         c.execute("TRUNCATE ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
         c.execute("TRUNCATE notification.notifications RESTART IDENTITY")
         yield c
+
+
+@pytest.fixture
+def without_balance_check(conn):
+    """Drop the ledger's CHECK (balance >= 0) (V3) so a test can corrupt a
+    balance below zero, the way v1's schema allowed. Re-added NOT VALID
+    afterwards (the corrupt row is still there until the next truncate)."""
+    conn.execute("ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_balance_non_negative")
+    yield conn
+    conn.execute("ALTER TABLE accounts ADD CONSTRAINT accounts_balance_non_negative "
+                 "CHECK (balance >= 0) NOT VALID")

@@ -183,6 +183,29 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
   check invariant 7 with one connection. Splitting into a separate database
   later is just a connection-string change.
 
+## D15. Balance concurrency: row locks in ascending account-id order, plus CHECK (balance >= 0)
+
+- **Status:** Decided (Phase 3, Step 18). Supersedes the balance part of D12.
+- **Chosen:** Inside the payment transaction, `SELECT ... FOR UPDATE` both
+  accounts, **lower id first**, then check funds, then update with relative
+  writes (`SET balance = balance + :delta`). Migration V3 adds
+  `CHECK (balance >= 0)` as a database-level safety net.
+- **Rejected:** (a) A single conditional update
+  (`UPDATE ... SET balance = balance - :amt WHERE id = :id AND balance >= :amt`,
+  then check the row count). It's one statement fewer, but it still needs the
+  same fixed lock order for the credit side, and the check is hidden inside a
+  row count. (b) `SERIALIZABLE` isolation. It's correct, but conflicting
+  payments fail with serialization errors that the service would have to retry,
+  and under a hot account most of them would.
+  (c) Optimistic locking with a version column, which has the same retry problem.
+- **Why:** The funds check and the write happen while the sender's row is
+  locked, so no other payment can change that balance in between (fixes F1
+  and F2). One global lock order means two payments can never each hold a row
+  the other needs (fixes F6). Plain `FOR UPDATE` keeps the read → check →
+  write shape of the code, so the fix is easy to see in a diff. The cost is that
+  payments touching the same account run one after another. That's the
+  "hot account" limit Phase 5 measures.
+
 ---
 
 ## Open decisions (settle before the step noted)

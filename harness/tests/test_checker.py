@@ -136,7 +136,7 @@ def test_missing_duplicate_and_phantom_events(conn):
     assert any("payment 424242, which was never committed" in d for d in details)
 
 
-def test_overdraft_in_stored_balance(conn):
+def test_overdraft_in_stored_balance(conn, without_balance_check):
     a, b, *_ = healthy_world(conn)
     conn.execute("UPDATE accounts SET balance = -10 WHERE id = %s", (a,))
     conn.execute("UPDATE ledger_entries SET amount = amount - (SELECT balance FROM accounts WHERE id = %s) - 10 "

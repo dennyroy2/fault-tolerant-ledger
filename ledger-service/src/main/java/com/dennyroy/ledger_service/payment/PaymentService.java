@@ -9,8 +9,8 @@ import com.dennyroy.ledger_service.ledger.LedgerEntryRepository;
 import com.dennyroy.ledger_service.web.NotFoundException;
 
 /**
- * v1 payment logic: deliberately naive (D12). See the comments marked
- * "v1 flaw" for what the crash harness is expected to catch.
+ * Payment logic. Step 18 fixed the balance races (row locks taken in a fixed
+ * order). The remaining comments marked "v1 flaw" are fixed in Steps 19–20.
  */
 @Service
 public class PaymentService {
@@ -52,36 +52,43 @@ public class PaymentService {
 
     private Payment applyInDatabase(CreatePaymentRequest request) {
         long amount = request.amount();
+        long fromId = request.fromAccountId();
+        long toId = request.toAccountId();
 
-        // v1 flaw: plain reads, no row locks. Two concurrent payments can both
-        // read the same balance here...
-        Account from = findAccount(request.fromAccountId());
-        Account to = findAccount(request.toAccountId());
+        // Step 18: lock both account rows before reading the balance we check.
+        // Always lock the lower id first. If A→B locked A then B while B→A
+        // locked B then A, each could hold the row the other is waiting for
+        // (a deadlock). With one global order, whoever gets the first lock
+        // goes first and the other waits behind it, so a cycle can't form.
+        Account first = lockAccount(Math.min(fromId, toId));
+        Account second = lockAccount(Math.max(fromId, toId));
+        Account from = first.id() == fromId ? first : second;
 
-        // ...both pass this check (check-then-act race → overdraft, invariant 5)...
+        // Safe now: no other transaction can change this balance until we
+        // commit, so the value we check is the value we update.
         if (from.balance() < amount) {
             throw new InsufficientFundsException(from.id(), from.balance(), amount);
         }
 
-        // ...and both write an absolute balance computed from the stale read,
-        // so one update overwrites the other (lost update → money created or
-        // destroyed, invariants 1 and 4). Fixed with row locks in Step 18.
-        accounts.setBalance(from.id(), from.balance() - amount);
-        accounts.setBalance(to.id(), to.balance() + amount);
+        // Relative updates (balance = balance + delta). With the locks held,
+        // absolute writes would also be correct, but relative ones can never
+        // overwrite a change made by someone else.
+        accounts.adjustBalance(fromId, -amount);
+        accounts.adjustBalance(toId, amount);
 
         // v1 flaw: requestId isn't checked for duplicates, so a retry moves
         // the money again (invariant 2). Fixed in Step 19.
-        Payment payment = payments.insertCompleted(request.requestId(), from.id(), to.id(), amount);
+        Payment payment = payments.insertCompleted(request.requestId(), fromId, toId, amount);
 
         // Two lines summing to zero (invariant 3).
-        entries.insertPaymentLine(from.id(), payment.id(), -amount);
-        entries.insertPaymentLine(to.id(), payment.id(), amount);
+        entries.insertPaymentLine(fromId, payment.id(), -amount);
+        entries.insertPaymentLine(toId, payment.id(), amount);
 
         return payment;
     }
 
-    private Account findAccount(long id) {
-        return accounts.findById(id)
+    private Account lockAccount(long id) {
+        return accounts.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Account " + id + " does not exist"));
     }
 }

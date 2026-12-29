@@ -25,7 +25,7 @@ public class AccountRepository {
         return keys.getKeyAs(Long.class);
     }
 
-    /** Plain read with no lock. In v1 the payment code relies on this (deliberately racy). */
+    /** Plain read with no lock. Fine for displaying an account, never for moving money. */
     public Optional<Account> findById(long id) {
         return jdbc.sql("SELECT id, owner_client, balance, created_at FROM accounts WHERE id = :id")
                 .param("id", id)
@@ -34,13 +34,28 @@ public class AccountRepository {
     }
 
     /**
-     * Overwrites the balance with an absolute value computed by the caller.
-     * v1 flaw (D12): if two transactions read the same old balance, the second
-     * write silently discards the first ("lost update"). Fixed in Step 18.
+     * Reads the account and takes a row lock on it (Step 18). The lock is held
+     * until the surrounding transaction commits or rolls back, so any other
+     * transaction that wants to lock or update this row waits here. Must be
+     * called inside a transaction.
      */
-    public void setBalance(long id, long newBalance) {
-        jdbc.sql("UPDATE accounts SET balance = :balance WHERE id = :id")
-                .param("balance", newBalance)
+    public Optional<Account> findByIdForUpdate(long id) {
+        return jdbc.sql("SELECT id, owner_client, balance, created_at FROM accounts WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(Account.class)
+                .optional();
+    }
+
+    /**
+     * Adds {@code delta} (negative for a debit) to the balance in the database,
+     * relative to whatever value is committed at that moment. Replaces v1's
+     * absolute {@code SET balance = :computed}, which could overwrite another
+     * transaction's update. The CHECK (balance >= 0) constraint (V3) rejects
+     * any update that would overdraw the account.
+     */
+    public void adjustBalance(long id, long delta) {
+        jdbc.sql("UPDATE accounts SET balance = balance + :delta WHERE id = :id")
+                .param("delta", delta)
                 .param("id", id)
                 .update();
     }
