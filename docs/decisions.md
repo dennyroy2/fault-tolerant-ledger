@@ -168,6 +168,21 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Known v1 flaw (D12):** the event is sent fire-and-forget *after* the DB
   commit, so a crash in between loses it. Fixed by the outbox (Step 20).
 
+## D14. Notification service owns a separate schema in the same PostgreSQL
+
+- **Status:** Decided (Phase 1, Step 11)
+- **Chosen:** `notification-service` stores its table in schema `notification`
+  of the same PostgreSQL instance, with its own Flyway history
+  (`notification.flyway_schema_history`). It never reads the ledger's tables;
+  the only link between the services is the Kafka event.
+- **Rejected:** (a) Tables in the ledger's `public` schema (services coupled
+  through the database); (b) a separate database or container (more
+  infrastructure, and the Postgres init script only runs on an empty volume).
+- **Why:** Keeps the ownership boundary of a real microservice (separate data,
+  separate migrations) with zero extra infrastructure. The harness can still
+  check invariant 7 with one connection. Splitting into a separate database
+  later is just a connection-string change.
+
 ---
 
 ## Open decisions (settle before the step noted)

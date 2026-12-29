@@ -1,0 +1,25 @@
+server:
+  port: 8081          # ledger-service uses 8080
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    # Same PostgreSQL instance as the ledger, but this service owns its own
+    # schema ("notification") and never touches the ledger's tables (D14).
+    url: jdbc:postgresql://localhost:5432/ledger
+    username: ledger
+    password: ledger
+  flyway:
+    schemas: notification        # created by Flyway if missing
+    default-schema: notification # migrations and flyway_schema_history live here
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest # a brand-new group starts from the oldest event
+
+management:
+  endpoint:
+    health:
+      show-details: always

@@ -5,12 +5,16 @@ on:
   pull_request:
 
 jobs:
-  ledger-service:
-    name: ledger-service — mvn verify
+  build:
+    name: ${{ matrix.service }} — mvn verify
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false            # one service failing doesn't cancel the other
+      matrix:
+        service: [ledger-service, notification-service]
     defaults:
       run:
-        working-directory: ledger-service
+        working-directory: ${{ matrix.service }}
 
     steps:
       - name: Check out code
@@ -22,6 +26,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
 
       # Testcontainers uses the runner's built-in Docker to start
       # PostgreSQL and Kafka, so integration tests hit real services.
