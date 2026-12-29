@@ -51,7 +51,7 @@ The harness checks these after every run ([`checker.py`](harness/harness/checker
 3. **Balanced entries.** Every payment has exactly two ledger lines, and they sum to zero.
 4. **Balances match history.** Every account's balance equals the sum of its ledger lines.
 5. **No overdrafts.** No balance (stored or by history) is below zero.
-6. **Events match payments.** Every committed payment has exactly one Kafka event, and no event exists for a payment that never committed.
+6. **Events match payments.** Every committed payment has exactly one Kafka event (one `eventId`), and no event exists for a payment that never committed. Delivery is at-least-once, so the same event can arrive twice. Those copies are counted as *duplicate deliveries* and deduplicated by the consumer (invariant 7), but aren't a violation ([D19](docs/decisions.md)).
 7. **No duplicate side effects.** Every payment is notified exactly once.
 
 ## How the harness works

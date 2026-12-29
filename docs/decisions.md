@@ -308,6 +308,36 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Cost:** one small row per event, kept forever for now. Markers older than
   the topic's retention can't be redelivered and could be deleted.
 
+## D19. Invariant 6 counts distinct events (eventIds), not deliveries
+
+- **Status:** Decided (Phase 3, after Step 20's harness run). Refines the
+  roadmap's wording of invariant 6.
+- **Was:** "Every committed payment has exactly one event delivered to Kafka",
+  checked by counting *copies* on the topic.
+- **Now:** "Every committed payment has exactly one event (one `eventId`) on
+  Kafka, and no event exists for a payment that never committed." The checker
+  reports a violation for a lost event, a phantom event, or two *different*
+  eventIds for one payment. Extra copies of the *same* eventId are reported as
+  `duplicate_deliveries`, in every results table, but don't count as a
+  violation.
+- **Rejected:** keeping the copy-count definition. It contradicts the design
+  the roadmap itself prescribes (Step 21: "the relay can publish an event
+  twice"), so invariant 6 could never reach zero under crashes.
+- **Why:** Kafka and PostgreSQL can't commit atomically together, so after a
+  crash between Kafka's ack and the outbox row being marked sent, either the
+  event is resent (at-least-once) or it's lost (at-most-once). Losing it is
+  F4, the bug Step 20 fixed, so a resend is the correct outcome. A resent copy
+  is the same message (same eventId), and the consumer drops it (D18).
+  Invariant 7 is the end-to-end check that it did. Two *different* eventIds
+  for one payment would mean the ledger created the event twice, which no
+  consumer could detect, so that stays a violation.
+- **Evidence when this was decided:** Step 20's isolated runs had 51 extra
+  copies in 2 runs, on consecutive payment ids (one resent batch). A sample
+  of 11,223 payments had 0 payments with more than one distinct eventId.
+- **Effect on earlier results:** none retroactively. v1 through Step 20 were
+  measured with the strict definition, and their CSVs are unchanged. Every
+  Step 21 run had 0 invariant 6 violations even under the strict definition.
+
 ---
 
 ## Open decisions (settle before the step noted)

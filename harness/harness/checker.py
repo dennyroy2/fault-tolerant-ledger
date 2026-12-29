@@ -190,21 +190,40 @@ def _no_overdrafts(conn, r: Report) -> None:
 
 
 def _events_match_payments(conn, r: Report, events: list[Event]) -> None:
-    payment_ids = {row[0] for row in _rows(conn, "SELECT id FROM payments")}
-    per_payment = Counter(e.payment_id for e in events)
+    """Invariant 6: every committed payment has exactly one event, one eventId (D19).
 
-    missing = sorted(payment_ids - per_payment.keys())
-    duplicated = sorted((pid, n) for pid, n in per_payment.items() if n > 1 and pid in payment_ids)
-    phantom = sorted(pid for pid in per_payment if pid not in payment_ids)
+    Delivery is at-least-once (the outbox relay can resend, D17), so the same
+    event can be on Kafka more than once. Copies with the SAME eventId are one
+    event delivered twice. The consumer deduplicates them, and invariant 7
+    checks it did. They're counted (duplicate_deliveries) but aren't a
+    violation. A violation is a lost event, a phantom event, or two DIFFERENT
+    eventIds for one payment: the ledger created the event twice, and no
+    consumer could tell the copies apart.
+    """
+    payment_ids = {row[0] for row in _rows(conn, "SELECT id FROM payments")}
+    copies = Counter(e.payment_id for e in events)
+    distinct: dict[int, set[str]] = {}
+    for e in events:
+        distinct.setdefault(e.payment_id, set()).add(e.event_id)
+
+    missing = sorted(payment_ids - copies.keys())
+    conflicting = sorted((pid, ids) for pid, ids in distinct.items() if len(ids) > 1 and pid in payment_ids)
+    phantom = sorted(pid for pid in copies if pid not in payment_ids)
 
     for pid in missing:
         r.add(6, f"payment {pid} committed but no event was published")
-    for pid, n in duplicated:
-        r.add(6, f"payment {pid} has {n} events (expected 1)")
+    for pid, ids in conflicting:
+        r.add(6, f"payment {pid} has {len(ids)} different events (eventIds {sorted(ids)}), expected 1")
     for pid in phantom:
         r.add(6, f"event(s) for payment {pid}, which was never committed")
-    r.metrics.update(events=len(events), missing_events=len(missing),
-                     duplicate_events=sum(n - 1 for _, n in duplicated), phantom_events=len(phantom))
+    r.metrics.update(
+        events=len(events), missing_events=len(missing), phantom_events=len(phantom),
+        conflicting_events=len(conflicting),
+        # Extra copies of an event already on the topic (same eventId): at-least-once
+        # delivery at work. Not a violation; invariant 7 shows they were deduplicated.
+        duplicate_deliveries=sum(copies[pid] - len(ids) for pid, ids in distinct.items() if pid in payment_ids),
+        # All extra copies, whatever their eventId (what v1-Step 20 CSVs called duplicate_events).
+        duplicate_events=sum(n - 1 for pid, n in copies.items() if n > 1 and pid in payment_ids))
 
 
 def _no_duplicate_side_effects(conn, r: Report) -> None:

@@ -23,6 +23,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "results"
 
 DAMAGE = ["money_delta", "double_applied_requests", "extra_payments", "missing_acked", "unbalanced_payments",
           "balance_mismatches", "overdrafts", "missing_events", "duplicate_events", "phantom_events",
+          "conflicting_events", "duplicate_deliveries",
           "missing_notifications", "duplicate_notifications", "phantom_notifications"]
 
 COLUMNS = (["run", "seed", "experiment", "concurrency", "accounts", "duplicate_rate", "duration_s",

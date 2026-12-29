@@ -121,10 +121,10 @@ def test_acknowledged_payment_that_does_not_exist(conn):
     assert report.counts()[2] == 1 and "acknowledged payment 999" in str(only(report, 2)[0])
 
 
-def test_missing_duplicate_and_phantom_events(conn):
+def test_missing_conflicting_and_phantom_events(conn):
     *_, pids, events, acks = healthy_world(conn)
     events = [e for e in events if e.payment_id != pids[0]]          # lost
-    events.append(Event(str(uuid.uuid4()), pids[1]))                 # duplicated
+    events.append(Event(str(uuid.uuid4()), pids[1]))                 # a second, DIFFERENT event
     events.append(Event(str(uuid.uuid4()), 424242))                  # phantom
 
     report = check(conn, events, acks)
@@ -132,8 +132,23 @@ def test_missing_duplicate_and_phantom_events(conn):
     details = [str(v) for v in only(report, 6)]
     assert len(details) == 3
     assert any(f"payment {pids[0]} committed but no event" in d for d in details)
-    assert any(f"payment {pids[1]} has 2 events" in d for d in details)
+    assert any(f"payment {pids[1]} has 2 different events" in d for d in details)
     assert any("payment 424242, which was never committed" in d for d in details)
+    assert report.metrics["conflicting_events"] == 1
+
+
+def test_redelivered_copies_of_one_event_are_counted_not_violations(conn):
+    # D19: the outbox relay can resend an event (same eventId). That's
+    # at-least-once delivery, deduplicated by the consumer, not a violation.
+    *_, pids, events, acks = healthy_world(conn)
+    resent = [e for e in events if e.payment_id in (pids[0], pids[1])]
+    events = events + resent + resent[:1]                            # pids[0] x3, pids[1] x2
+
+    report = check(conn, events, acks)
+
+    assert only(report, 6) == []
+    assert report.metrics["duplicate_deliveries"] == 3
+    assert report.metrics["conflicting_events"] == 0
 
 
 def test_overdraft_in_stored_balance(conn, without_balance_check):
