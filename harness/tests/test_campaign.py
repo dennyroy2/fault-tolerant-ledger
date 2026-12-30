@@ -40,3 +40,22 @@ def test_exit_code(tmp_path, monkeypatch, capsys, violations, flag, exit_code):
     assert cli.main(argv) == exit_code
     if flag and exit_code:
         assert "FAILED: 1/3 runs violated an invariant (seeds 102)" in capsys.readouterr().out
+
+
+def test_annotation(tmp_path):
+    from harness.campaign import annotation
+    (tmp_path / "clean").mkdir(); (tmp_path / "bad").mkdir()
+    write_csv(tmp_path / "clean" / "runs.csv", [0, 0])
+    assert annotation(tmp_path / "clean" / "runs.csv") == "::notice title=clean::all 2 runs held all seven invariants"
+
+    bad = tmp_path / "bad" / "runs.csv"
+    with bad.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, restval=0)
+        w.writeheader()
+        w.writerow({"run": 1, "seed": 7, "violations_total": 4, "inv2": 3, "inv1": 1, "notes": ""})
+        w.writerow({"run": 2, "seed": 8, "violations_total": 0, "notes": ""})
+    msg = annotation(bad)
+    assert msg.startswith("::error title=bad::1/2 runs violated invariants (1. ")
+    assert " in 1, 2. " in msg and msg.endswith("seeds 7")
+
+    assert annotation(tmp_path / "missing" / "runs.csv").startswith("::error title=missing::no results")

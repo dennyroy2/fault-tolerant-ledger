@@ -135,6 +135,14 @@ def cmd_summarize(args) -> int:
     return 0
 
 
+def cmd_verdict(args) -> int:
+    """One GitHub Actions annotation line per campaign CSV (Step 23)."""
+    from .campaign import annotation
+    for path in args.csv:
+        print(annotation(path))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -172,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("summarize", help="Markdown summary of one or more campaign CSVs (Step 17)")
     p.add_argument("csv", type=Path, nargs="+")
     p.set_defaults(func=cmd_summarize)
+
+    p = sub.add_parser("verdict", help="one GitHub Actions annotation per campaign CSV (Step 23)")
+    p.add_argument("csv", type=Path, nargs="+")
+    p.set_defaults(func=cmd_verdict)
 
     args = parser.parse_args(argv)
     return args.func(args)

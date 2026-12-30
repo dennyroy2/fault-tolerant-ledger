@@ -74,3 +74,24 @@ def violated_runs(csv_path: Path) -> list[dict]:
     """The rows of a campaign CSV in which any invariant was violated (Step 23)."""
     with csv_path.open() as f:
         return [r for r in csv.DictReader(f) if int(r["violations_total"] or 0) > 0]
+
+
+def annotation(csv_path: Path) -> str:
+    """A GitHub Actions workflow command summarizing one campaign CSV.
+
+    ::error:: if any run violated an invariant, naming how many runs broke
+    each one and their seeds; ::notice:: if all runs were clean.
+    """
+    from .checker import INVARIANT_NAMES
+    name = csv_path.parent.name
+    if not csv_path.exists():
+        return f"::error title={name}::no results (the campaign did not finish; see the step log)"
+    with csv_path.open() as f:
+        rows = list(csv.DictReader(f))
+    bad = [r for r in rows if int(r["violations_total"] or 0) > 0]
+    if not bad:
+        return f"::notice title={name}::all {len(rows)} runs held all seven invariants"
+    broken = ", ".join(f"{i}. {n} in {sum(int(r[f'inv{i}'] or 0) > 0 for r in rows)}"
+                       for i, n in INVARIANT_NAMES.items() if any(int(r[f"inv{i}"] or 0) > 0 for r in rows))
+    return (f"::error title={name}::{len(bad)}/{len(rows)} runs violated invariants ({broken}); "
+            f"seeds {', '.join(r['seed'] for r in bad)}")

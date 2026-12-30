@@ -118,7 +118,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: nightly-crash-results
           path: |
@@ -130,6 +130,9 @@ jobs:
       - name: Verdict
         if: always()
         run: |
+          # One annotation per experiment, shown on the run page (visible
+          # without signing in): how many runs broke each invariant.
+          python -m harness verdict results/nightly-crash/runs.csv results/nightly-crash-isolated/runs.csv
           if [ "${{ steps.crash.outcome }}" != success ] || [ "${{ steps.isolated.outcome }}" != success ]; then
             echo "::error::At least one crash run violated an invariant (or the campaign errored). See the job summary."
             exit 1
