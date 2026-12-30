@@ -37,7 +37,7 @@ public class SecurityConfig {
     public static final String AUDIT_READ = "SCOPE_audit:read";
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, ProblemSecurityHandlers problems) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         // Error responses rendered by Spring's /error page must
@@ -49,7 +49,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/accounts/*").hasAuthority(ACCOUNTS_READ)
                         .requestMatchers(HttpMethod.GET, "/audit/verification").hasAuthority(AUDIT_READ)
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
+                // Step 28: 401/403 carry a problem body; the Bearer header is unchanged.
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(problems.authenticationEntryPoint())
+                        .accessDeniedHandler(problems.accessDeniedHandler()))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(problems.authenticationEntryPoint())
+                        .accessDeniedHandler(problems.accessDeniedHandler()))
                 // Bearer tokens only: no sessions, no cookies, so no CSRF to defend against.
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable());

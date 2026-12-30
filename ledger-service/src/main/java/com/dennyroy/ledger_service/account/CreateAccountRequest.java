@@ -1,5 +1,8 @@
 package com.dennyroy.ledger_service.account;
 
+import com.dennyroy.ledger_service.web.Limits;
+
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -16,7 +19,10 @@ import jakarta.validation.constraints.PositiveOrZero;
  * without spaces. It's encrypted before it's stored (D22).
  */
 public record CreateAccountRequest(
-        @NotNull @PositiveOrZero Long openingBalance,
+        @NotNull @PositiveOrZero
+        @Max(value = Limits.MAX_OPENING_BALANCE_CENTS,
+                message = "must be at most " + Limits.MAX_OPENING_BALANCE_CENTS + " cents")
+        Long openingBalance,
         @Pattern(regexp = "[A-Z0-9]{8,34}", message = "must be 8 to 34 upper-case letters or digits")
         String accountNumber) {
 }

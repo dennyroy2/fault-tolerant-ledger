@@ -1,0 +1,52 @@
+# Step 28: Dependabot opens a PR when a dependency has a new version, and
+# CI runs the full test suite (and CodeQL) on each PR before it can merge.
+# Weekly, with minor and patch updates grouped into one PR per ecosystem,
+# so it's a handful of PRs a week, not dozens. Major versions come one by
+# one, since they're the ones that break things.
+#
+# Security updates (PRs for known-vulnerable versions) are separate from
+# this file: they're switched on in the repo's Settings > Code security.
+
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directory: /ledger-service
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      ledger-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: maven
+    directory: /notification-service
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      notification-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /harness
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      harness-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # Base images in both Dockerfiles (eclipse-temurin) ...
+  - package-ecosystem: docker
+    directories: [/ledger-service, /notification-service]
+    schedule: { interval: weekly, day: monday }
+
+  # ... and the images in docker-compose.yml (PostgreSQL, Kafka, Keycloak).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }

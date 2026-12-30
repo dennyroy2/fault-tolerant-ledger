@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Step 28: the job only reads the repo (least privilege for GITHUB_TOKEN).
+permissions:
+  contents: read
+
 jobs:
   build:
     name: ${{ matrix.service }} — mvn verify

@@ -591,6 +591,80 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D24. Strict input: validate every field, parse JSON strictly, one error format
+
+- **Status:** Decided (Phase 4, Step 28).
+- **What was wrong before.** Each of these was reproduced against the
+  running ledger before the change:
+  - `"amount": 10.7` paid 10 cents, because Jackson truncates floats to
+    integers by default;
+  - `"amount": "5"` paid 5, because strings were coerced to numbers;
+  - `{"amount":1,"amount":3}` paid 3, because the last duplicate key won;
+  - an opening balance of `Long.MAX_VALUE` was accepted, and the next
+    payment into that account would overflow the BIGINT;
+  - a NUL byte in `requestId` reached PostgreSQL and came back as a 500, in
+    Spring Boot's default error format rather than a problem response;
+  - a 1 MB body was accepted;
+  - validation errors didn't say which field failed, and 401/403 had empty
+    bodies.
+- **Decision:**
+  - **Strict JSON** (`StrictJsonConfig`): duplicate keys, floats for integer
+    fields, trailing content, and coercions in either direction (string to
+    number, number or boolean to string) are all errors.
+  - **Every field validated:**
+    - `requestId`: 1 to 100 printable ASCII characters (no spaces, control
+      characters or NUL).
+    - Account ids: positive.
+    - `amount`: positive, at most $100M.
+    - `openingBalance`: 0 to $1B.
+    - `accountNumber`: as before (D22).
+
+    The limits live in `Limits` and are far enough below `Long.MAX_VALUE`
+    that no reachable sum overflows.
+  - **Body limit 16 KiB** (`ledger.http.max-body-bytes`), enforced by a
+    filter that runs before Spring Security. A declared Content-Length over
+    the limit is refused at once. A chunked body is counted as it's read.
+    Both give **413**.
+  - **One error format.** Every error is `application/problem+json` with a
+    `type` under `https://ledger.example/problems/`:
+    - validation errors are `validation-failed`, with an `errors` list of
+      `{field, message}` and **no rejected values** (they could be huge, or
+      an account number);
+    - unreadable bodies are `malformed-request`, with a detail naming the
+      field ("Field 'amount' must be a whole number"), never the parser's
+      own message;
+    - Spring's other errors (415, 405...) keep their status and get a type;
+    - 401 and 403 now have a problem body too, and the RFC 6750
+      `WWW-Authenticate` header is unchanged;
+    - `/error` (Tomcat or filter errors) is replaced by a problem response
+      with a generic detail;
+    - anything unexpected is a generic 500 `internal-error`, logged in full
+      server-side only.
+
+    The `server.error.include-*` settings are pinned to never.
+- **Unknown fields are still ignored**, not rejected. Rejecting them would
+  break clients that send an extra field. The one that mattered,
+  `ownerClient`, is covered by D21. Revisit if the API gets versioned.
+- **Scanning:**
+  - Dependabot: weekly version updates for Maven (both services), pip
+    (harness), GitHub Actions, the Dockerfiles' base images and the Compose
+    images. Minor and patch updates are grouped into one PR per ecosystem.
+    Every PR runs the full CI.
+  - CodeQL (`security-extended` queries) on Java, built with Maven, on
+    Python and on the workflows themselves: on push and PR to main, and
+    weekly.
+  - Dependabot *security* alerts and updates are a repository setting
+    (Settings > Code security), not part of the config file.
+- **Rejected:**
+  - *Reject unknown fields* (`FAIL_ON_UNKNOWN_PROPERTIES`), for the reason
+    above.
+  - *Return the rejected value in errors.* It's convenient, but it echoes
+    whatever the caller sent, including secrets, into responses and logs.
+  - *Rely on Tomcat's limits for body size.* They cover form posts, not JSON
+    bodies.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

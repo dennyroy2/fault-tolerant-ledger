@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/ci.yml)
 [![Nightly crash run](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/nightly-crash.yml/badge.svg)](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/nightly-crash.yml)
+[![CodeQL](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/codeql.yml/badge.svg)](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/codeql.yml)
 
 A payment ledger in Java/Spring Boot that moves money between accounts,
 announces every payment over Kafka, and **tests whether it can lose,
@@ -13,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Steps 24–27 done, [OAuth2 between services, account ownership, encryption at rest, and a tamper-evident audit log](#security).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -76,10 +77,16 @@ Each claim links to the test that proves it. The tests run in CI on every push.
 | Editing one old entry directly in the database is reported by the verifier **at exactly that entry**. | [`editingOneOldEntryIsReportedAtExactlyThatEntry`](ledger-service/src/test/java/com/dennyroy/ledger_service/audit/AuditLogTests.java) |
 | Recomputing the hash after an edit doesn't hide it: entries are chained with HMAC-SHA256 under a key the database never sees. Deleting an entry is reported at the gap. | [`recomputingThePlainHashDoesNotHideAnEdit`](ledger-service/src/test/java/com/dennyroy/ledger_service/audit/AuditLogTests.java), [`deletingAnEntryIsReportedAtTheEntryAfterTheGap`](ledger-service/src/test/java/com/dennyroy/ledger_service/audit/AuditLogTests.java), [`AuditHasherTests`](ledger-service/src/test/java/com/dennyroy/ledger_service/audit/AuditHasherTests.java) |
 | Concurrent payments still form one unbroken chain. | [`concurrentPaymentsStillFormOneUnbrokenChain`](ledger-service/src/test/java/com/dennyroy/ledger_service/audit/AuditLogTests.java) |
+| Malformed bodies (not JSON, a duplicated field, trailing content, no body, the wrong JSON type) get **400**. A fractional amount like `10.7` is rejected, not truncated to 10 cents, and a number sent as a string isn't converted. | [`RequestValidationTests.bodiesThatAreNotValidJsonGet400`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`aFractionalAmountIsRejectedNotTruncated`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`aDuplicatedFieldIsRejected`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`numbersSentAsStringsAndViceVersaAreRejected`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java) |
+| Negative, zero and out-of-range values (amount, account ids, opening balance) get **400** naming each field. Nothing moves. | [`negativeAndZeroValuesGet400NamingTheField`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`valuesOverTheLimitsGet400`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java) |
+| Missing fields get **400** listing every one. Request ids with spaces, control characters or NUL bytes get 400, not a 500. | [`everyMissingFieldIsListed`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`badRequestIdsGet400NotA500`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java) |
+| Bodies over 16 KiB get **413**, with or without a Content-Length. | [`aBodyOverTheLimitGets413`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`aChunkedBodyOverTheLimitGets413Too`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java) |
+| Every error, including 401, 403, 413 and 415, is an RFC 7807 problem response with no stack trace, exception name or rejected value. Unexpected errors are a generic 500. | the `assertProblem` check in every test above, [`unauthorizedAndForbiddenAreProblemResponsesWithTheBearerHeaderKept`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/RequestValidationTests.java), [`ApiExceptionHandlerTests`](ledger-service/src/test/java/com/dennyroy/ledger_service/web/ApiExceptionHandlerTests.java) |
+| Dependencies are watched (Dependabot: Maven, pip, Actions, Docker images) and the code is scanned (CodeQL: Java, Python, workflows) in CI. | [`dependabot.yml`](.github/dependabot.yml), [`codeql.yml`](.github/workflows/codeql.yml) and its badge above |
 | The real Keycloak wiring (issuer, audience, JWKS, scopes) works end to end. | the [nightly crash run](#nightly-crash-run-in-ci): every harness request goes through it |
 
 Clients and scopes are in [`keycloak/`](keycloak/README.md), and the design
-is in [D20](docs/decisions.md), [D21](docs/decisions.md) and [D22](docs/decisions.md) (encryption) and [D23](docs/decisions.md) (audit log). The client secrets in the realm file are for
+is in [D20](docs/decisions.md), [D21](docs/decisions.md) and [D22](docs/decisions.md) (encryption), [D23](docs/decisions.md) (audit log) and [D24](docs/decisions.md) (validation and errors). The client secrets in the realm file are for
 local development only.
 
 ## The invariants

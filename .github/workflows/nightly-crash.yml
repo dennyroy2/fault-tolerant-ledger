@@ -28,6 +28,10 @@ on:
       - 'notification-service/src/main/**'
       - 'docker-compose.yml'
 
+# Step 28: the job only reads the repo (least privilege for GITHUB_TOKEN).
+permissions:
+  contents: read
+
 concurrency:
   group: nightly-crash-${{ github.ref }}
   cancel-in-progress: false

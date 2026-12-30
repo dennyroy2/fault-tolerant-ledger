@@ -1,0 +1,68 @@
+# Step 28: static analysis (CodeQL) of the Java services, the Python harness
+# and these workflow files, on every push and PR to main and once a week (new
+# queries arrive even when the code doesn't change). Findings appear under
+# the repo's Security > Code scanning tab and on PRs.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '41 4 * * 1'      # Mondays 04:41 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL — ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write   # upload the results
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual    # compile with Maven, so CodeQL sees the real classpath
+          - language: python
+            build-mode: none
+          - language: actions
+            build-mode: none
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: '*/pom.xml'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Compile both services
+        if: matrix.build-mode == 'manual'
+        run: |
+          (cd ledger-service && ./mvnw -B -q -DskipTests compile)
+          (cd notification-service && ./mvnw -B -q -DskipTests compile)
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

@@ -35,7 +35,19 @@ spring:
           # audience to every client allowed to call it).
           audiences: ledger-service
 
+server:
+  error:
+    # Step 28: never put internals in an error response (these are Spring
+    # Boot's defaults, stated so nobody turns them on).
+    include-stacktrace: never
+    include-exception: false
+    include-message: never
+    include-binding-errors: never
+
 ledger:
+  http:
+    # Step 28: largest accepted request body. A payment is ~100 bytes.
+    max-body-bytes: 16384
   encryption:
     # Step 26: AES-256-GCM key for encrypted fields (D22): base64 of 32
     # random bytes. Only ever from the environment; there is deliberately no
