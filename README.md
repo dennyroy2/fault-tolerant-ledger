@@ -13,7 +13,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23: the same crash campaign, shorter, runs [every night in CI](#nightly-crash-run-in-ci).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -232,6 +232,17 @@ violates any invariant** (`campaign --fail-on-violation`).
   JSON and all four containers' logs are uploaded as an artifact (kept 30 days).
 - You can also start it from the Actions tab ("Run workflow") and choose
   how many runs.
+
+**Checked both ways.** On `main` the job is green: [run 52666417621](https://github.com/dennyroy2/fault-tolerant-ledger/actions/runs/52666417621),
+all 10 runs held all seven invariants. To show it can fail, a throwaway
+branch put v1's F3 bug back (the payment service ignored the idempotency
+claim, so a repeated request was charged again). That job is red:
+[run 52666431638](https://github.com/dennyroy2/fault-tolerant-ledger/actions/runs/52666431638),
+with invariant 2 broken in 5/5 contention runs and 1/5 isolated runs. It
+caught the isolated case even without deliberate duplicate sends, from
+retries after kills alone. The run page's annotations name the broken
+invariants and seeds, and you can see them without signing in. The branch
+has been deleted, and its run stays in the Actions history.
 
 ---
 
