@@ -16,8 +16,10 @@ def fake_ledger(fail_first_attempts: int = 0):
     ids = itertools.count(1)
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):          # Step 24: the harness asks Keycloak first
+            return httpx.Response(200, json={"access_token": "test-token", "expires_in": 300})
         body = json.loads(request.content)
-        body["_client_id"] = request.headers.get("X-Client-Id")  # recorded for the tests, not sent
+        body["_auth"] = request.headers.get("Authorization")  # recorded for the tests, not sent
         seen.append(body)
         n = attempts[body["requestId"]] = attempts.get(body["requestId"], 0) + 1
         if n <= fail_first_attempts:
@@ -75,15 +77,13 @@ def test_same_seed_generates_the_same_payments(tmp_path):
     assert first_payments(3) != first_payments(4)
 
 
-def test_every_request_carries_its_clients_id(tmp_path):
-    # Step 19: idempotency keys are scoped per client (X-Client-Id), so retries
-    # and duplicate sends must come from the same client id as the original.
+def test_every_request_carries_the_access_token(tmp_path):
+    # Step 24: the ledger rejects requests without a token, and the client
+    # identity (which scopes idempotency keys) comes from the token. Retries
+    # and duplicate sends must carry it too.
     transport, seen = fake_ledger(fail_first_attempts=1)
     run(LoadConfig(concurrency=3, duration_s=0.1, duplicate_rate=0.5, seed=7), transport, tmp_path)
 
-    by_request = {}
-    for body in seen:
-        by_request.setdefault(body["requestId"], set()).add(body["_client_id"])
-    assert all(len(ids) == 1 and None not in ids for ids in by_request.values())
-    # requestId "s7-c<n>-<seq>" comes from client n, header "harness-c<n>".
-    assert all(ids == {"harness-" + rid.split("-")[1]} for rid, ids in by_request.items())
+    assert seen and all(body["_auth"] == "Bearer test-token" for body in seen)
+    # Retries happened (every request failed once), so attempts > requests.
+    assert len(seen) > len({body["requestId"] for body in seen})

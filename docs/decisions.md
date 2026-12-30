@@ -348,6 +348,73 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D20. OAuth2 client credentials via Keycloak; the caller's identity comes from the token
+
+- **Status:** Decided (Phase 4, Step 24).
+- **Decision:** Keycloak (realm `ledger`, imported from
+  `keycloak/ledger-realm.json`) issues JWT access tokens through the
+  client-credentials flow to three clients: `payment-client`
+  (`payments:write`, `accounts:read`), `dashboard` (`accounts:read`) and
+  `harness` (all three scopes). The ledger is a Spring Security resource
+  server:
+  - It checks the signature against Keycloak's JWKS, plus `exp`/`nbf` (60 s
+    skew), `iss = http://localhost:8180/realms/ledger` and
+    `aud ∋ ledger-service`.
+  - `POST /payments` needs `payments:write`, `POST /accounts` needs
+    `accounts:write`, `GET /accounts/{id}` needs `accounts:read`, and
+    `/actuator/health` is public. Everything else is denied.
+  - A missing or untrusted token gets 401; a valid token without the scope
+    gets 403.
+- **The client id now comes from the token's `azp` claim.** Before this it
+  came from the `X-Client-Id` header (D16), and that header is now ignored.
+  With the header, a caller could put anyone's id in it and replay or block
+  that client's idempotency keys. The token's `azp` is signed by Keycloak,
+  so it can't be forged.
+- **A third scope, `accounts:write`.** The roadmap names only
+  `payments:write` and `accounts:read`. Opening an account (with an opening
+  balance) creates money, so it gets its own scope rather than riding on
+  either of those. Only the harness has it.
+- **Audience check.** Every client gets an audience mapper adding
+  `ledger-service`. Without it, a token Keycloak issued for some other
+  service in the same realm would be accepted here.
+- **Fixed issuer, internal JWKS.** Keycloak runs with
+  `KC_HOSTNAME=http://localhost:8180`, so every token says the same `iss`
+  whether it was requested from the host or from a container. The ledger
+  fetches keys from `keycloak:8080` inside Compose. Because `jwk-set-uri` is
+  set, there's no discovery call at startup: the ledger starts, and restarts
+  after a SIGKILL, even while Keycloak is down. Keys are fetched on the first
+  request and then cached.
+- **The harness** shares one OAuth2 client (`harness`) across all its
+  simulated clients. Their request ids are unique per simulated client, so
+  idempotency keys still can't collide. `harness/auth.py` refreshes the token
+  30 s before it expires and retries once with a new token on a 401.
+  Keycloak is never killed by the fault injector: the harness tests the
+  ledger's crash safety, not the identity provider's availability.
+- **Tests** don't run Keycloak. `TestTokens` mints Keycloak-shaped tokens
+  with a key generated per run, and `TestSecurityConfiguration` swaps in a
+  decoder that trusts that key, using the same issuer, audience and expiry
+  checks as production. `ApiSecurityTests` covers each rejection: no token,
+  malformed, expired, untrusted key, other issuer, other audience, edited
+  payload, and wrong scope. The real Keycloak wiring is exercised end to end
+  by the harness, every night in CI.
+- **Secrets:** the realm file contains dev-only client secrets
+  (`<client>-dev-secret`) and the admin login is `admin`/`admin`, so
+  `docker compose up` works with no setup. They protect nothing but a local
+  stack. A real deployment generates secrets, or uses private-key JWT
+  client authentication, and keeps them out of the repo
+  (`keycloak/README.md`).
+- **Rejected:**
+  - *Keep `X-Client-Id` next to the token.* That would leave two sources of
+    identity, and the header is the forgeable one.
+  - *Keycloak in Testcontainers for every test.* It adds about 10 s per test
+    context and a second image to pull in CI, and it would only prove again
+    what the harness already proves against the real thing.
+  - *Discovery via `issuer-uri` alone.* It couples startup to Keycloak being
+    up, and the issuer URL (localhost:8180) isn't reachable from inside a
+    container.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

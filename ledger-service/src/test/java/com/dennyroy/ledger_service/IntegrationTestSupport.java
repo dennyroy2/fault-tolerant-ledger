@@ -10,6 +10,9 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
+import com.dennyroy.ledger_service.security.TestSecurityConfiguration;
+import com.dennyroy.ledger_service.security.TestTokens;
+
 /**
  * Base class for integration tests: the real app on a random port, against
  * Testcontainers PostgreSQL and Kafka, called over real HTTP.
@@ -17,9 +20,13 @@ import org.springframework.web.client.RestClient;
  * Every test class extending this shares one Spring context (and one set of
  * containers), because the configuration is identical. Tests stay independent
  * by creating their own accounts instead of relying on a clean database.
+ *
+ * Step 24: every API call needs a JWT. The helpers below send one minted by
+ * {@link TestTokens} (all scopes) unless a test says otherwise, and
+ * {@link TestSecurityConfiguration} makes the app trust those tokens.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class})
 public abstract class IntegrationTestSupport {
 
     protected static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT =
@@ -39,24 +46,38 @@ public abstract class IntegrationTestSupport {
                 .build();
     }
 
-    /** The client id sent by {@link #post(String, Object)} (X-Client-Id, Step 19). */
+    /** The OAuth2 client the helpers call as (the token's azp claim, Step 24). */
     protected static final String TEST_CLIENT = "test-client";
 
     protected ResponseEntity<Map<String, Object>> post(String path, Object body) {
         return post(path, body, TEST_CLIENT);
     }
 
-    /** POST as a given client; {@code clientId == null} sends no X-Client-Id header. */
+    /** POST as a given client, with all scopes; {@code clientId == null} sends no token. */
     protected ResponseEntity<Map<String, Object>> post(String path, Object body, String clientId) {
+        return postWithToken(path, body, clientId == null ? null : TestTokens.forClient(clientId));
+    }
+
+    /** POST with exactly this bearer token ({@code null}: no Authorization header). */
+    protected ResponseEntity<Map<String, Object>> postWithToken(String path, Object body, String token) {
         var request = http.post().uri(path).body(body);
-        if (clientId != null) {
-            request = request.header("X-Client-Id", clientId);
+        if (token != null) {
+            request = request.header("Authorization", "Bearer " + token);
         }
         return request.retrieve().toEntity(JSON_OBJECT);
     }
 
     protected ResponseEntity<Map<String, Object>> get(String path) {
-        return http.get().uri(path).retrieve().toEntity(JSON_OBJECT);
+        return getWithToken(path, TestTokens.forClient(TEST_CLIENT));
+    }
+
+    /** GET with exactly this bearer token ({@code null}: no Authorization header). */
+    protected ResponseEntity<Map<String, Object>> getWithToken(String path, String token) {
+        var request = http.get().uri(path);
+        if (token != null) {
+            request = request.header("Authorization", "Bearer " + token);
+        }
+        return request.retrieve().toEntity(JSON_OBJECT);
     }
 
     /** Creates an account through the API and returns its id. */

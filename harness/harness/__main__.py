@@ -14,6 +14,7 @@ import httpx
 import psycopg
 
 from . import config
+from .auth import ClientCredentials
 from .checker import check
 from .kafka_events import read_all_events
 from . import faults
@@ -54,7 +55,7 @@ def cmd_load(args) -> int:
     out = RUNS_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-load-seed{cfg.seed}"
 
     async def go():
-        async with httpx.AsyncClient(base_url=config.LEDGER_URL) as c:
+        async with httpx.AsyncClient(base_url=config.LEDGER_URL, auth=ClientCredentials()) as c:
             ids = await create_accounts(c, cfg.accounts, cfg.opening_balance)
         return ids, await run_load(cfg, ids, out / "acks.jsonl")
 

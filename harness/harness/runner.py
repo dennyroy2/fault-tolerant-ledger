@@ -12,6 +12,7 @@ import httpx
 import psycopg
 
 from . import config, faults, stack
+from .auth import ClientCredentials
 from .checker import Report, check
 from .kafka_events import consumer_lag, read_all_events
 from .loadgen import LoadConfig, LoadStats, create_accounts, load_acks, run_load
@@ -73,7 +74,7 @@ def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | No
     stack.reset()
 
     async def load_and_faults():
-        async with httpx.AsyncClient(base_url=config.LEDGER_URL) as c:
+        async with httpx.AsyncClient(base_url=config.LEDGER_URL, auth=ClientCredentials()) as c:
             ids = await create_accounts(c, load_cfg.accounts, load_cfg.opening_balance)
         kill_log: list[dict] = []
         t0 = time.monotonic()

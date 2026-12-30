@@ -13,7 +13,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Step 24 done, [OAuth2 between services](#security).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -22,10 +22,15 @@ harness then finds nothing.
 ## Architecture
 
 ```
-               POST /accounts, POST /payments
-  clients ───────────────────────────────────►  ledger-service (Spring Boot, :8080)
-  (harness load                                   │  one DB transaction per payment:
-   generator)                                     │  balances + payment + 2 ledger lines
+            1. client-credentials token
+  clients ◄──────────────────────────────────── Keycloak 26 (:8180), realm "ledger"
+  (harness load
+   generator)  2. POST /accounts, POST /payments
+               Authorization: Bearer <JWT>
+          ───────────────────────────────────►  ledger-service (Spring Boot, :8080)
+                                                  │  checks the JWT and its scope, then
+                                                  │  one DB transaction per payment:
+                                                  │  balances + payment + 2 ledger lines
                                                   │
                                     ┌─────────────┴───────────┐
                                     ▼                         ▼  after commit
@@ -45,6 +50,24 @@ harness then finds nothing.
   receiver), and the account's stored balance is updated in the same transaction.
 - The two services share only the Kafka event's JSON format, and each owns
   its own schema.
+
+## Security
+
+Each claim links to the test that proves it. The tests run in CI on every push.
+
+| Claim | Proof |
+|---|---|
+| Every API call needs a JWT access token from Keycloak (OAuth2 client credentials). No token gets **401**. | [`ApiSecurityTests.requestsWithoutATokenGet401`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| Malformed, expired, wrongly signed, wrong-issuer and wrong-audience tokens get **401**. | [`untrustworthyTokensGet401`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| Editing a token's payload, e.g. to add a scope, gets **401**. | [`aTokenWhosePayloadWasEditedGets401`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| Each endpoint needs its own scope (`payments:write`, `accounts:write`, `accounts:read`). A token without it gets **403**, and the rejected request moves no money. | [`tokensWithoutTheEndpointsScopeGet403`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java), [`eachScopeIsEnoughForItsOwnEndpoint`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| Endpoints not on the list are denied, even with every scope. | [`endpointsThatAreNotListedAreDeniedEvenWithAllScopes`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| The caller's identity, which scopes idempotency keys, comes from the signed token, not from a header the caller controls. | [`theClientComesFromTheTokenNotFromAHeader`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| The real Keycloak wiring (issuer, audience, JWKS, scopes) works end to end. | the [nightly crash run](#nightly-crash-run-in-ci): every harness request goes through it |
+
+Clients and scopes are in [`keycloak/`](keycloak/README.md), and the design
+is in [D20](docs/decisions.md). The client secrets in the realm file are for
+local development only.
 
 ## The invariants
 
@@ -251,7 +274,7 @@ has been deleted, and its run stays in the Actions history.
 Requirements: Docker, Java 21, Python 3.12.
 
 ```bash
-# Infrastructure only (PostgreSQL + Kafka), then run the services from source:
+# Infrastructure only (PostgreSQL + Kafka + Keycloak), then run the services from source:
 docker compose up -d
 (cd ledger-service && ./mvnw spring-boot:run)          # :8080
 (cd notification-service && ./mvnw spring-boot:run)    # :8081
@@ -261,14 +284,18 @@ docker compose --profile apps up -d --build
 ```
 
 ```bash
-# Try it
-curl -s -X POST localhost:8080/accounts -H 'Content-Type: application/json' \
-     -d '{"ownerClient":"alice","openingBalance":10000}'
-curl -s -X POST localhost:8080/payments -H 'Content-Type: application/json' \
-     -H 'X-Client-Id: alice-app' \
+# Try it. First get an access token (dev-only secret, see keycloak/README.md);
+# the "harness" client may open accounts and make payments.
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=harness \
+     -d client_secret=harness-dev-secret \
+     localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
+curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' -d '{"ownerClient":"alice","openingBalance":10000}'
+curl -s -X POST localhost:8080/payments -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' \
      -d '{"requestId":"r1","fromAccountId":1,"toAccountId":2,"amount":2550}'
 # Send the same request again: same response, header "Idempotent-Replayed: true",
-# no money moved.
+# no money moved. Without the Authorization header: 401. Tokens last 5 minutes.
 ```
 
 ### The harness
@@ -298,6 +325,6 @@ CI runs all three on every push ([`ci.yml`](.github/workflows/ci.yml)).
 
 ## Tech
 
-Java 21 · Spring Boot 4 · Spring JDBC (no ORM) · PostgreSQL 17 · Flyway ·
+Java 21 · Spring Boot 4 · Spring Security (OAuth2 resource server) · Keycloak 26 · Spring JDBC (no ORM) · PostgreSQL 17 · Flyway ·
 Kafka 4.1 (KRaft) · JUnit 5 · Testcontainers · Python 3.12 (httpx,
 psycopg, confluent-kafka, pytest) · Docker Compose · GitHub Actions

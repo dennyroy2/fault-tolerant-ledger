@@ -71,7 +71,7 @@ def reset() -> None:
     Stops the services cleanly, empties every table, deletes the topic and the
     notification consumer group's offsets, recreates the topic, restarts.
     """
-    compose("up", "-d", "postgres", "kafka", "--wait")
+    compose("up", "-d", "postgres", "kafka", "keycloak", "--wait")
     compose("stop", *APP_SERVICES)
     with psycopg.connect(config.PG_DSN, autocommit=True) as conn:
         if conn.execute("SELECT to_regclass('public.payments')").fetchone()[0]:

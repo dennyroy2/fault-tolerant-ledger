@@ -25,6 +25,7 @@ from pathlib import Path
 import httpx
 
 from . import config
+from .auth import ClientCredentials
 from .checker import Ack
 
 
@@ -85,8 +86,7 @@ class _Run:
             if attempt > 1:
                 s.retries += 1
             try:
-                r = await client.post("/payments", json=body, timeout=cfg.request_timeout_s,
-                                      headers={"X-Client-Id": f"harness-c{cid}"})
+                r = await client.post("/payments", json=body, timeout=cfg.request_timeout_s)
             except httpx.TimeoutException:
                 s.timeouts += 1
                 outcome = "timeout"
@@ -134,12 +134,18 @@ class _Run:
 
 async def run_load(cfg: LoadConfig, account_ids: list[int], log_path: Path,
                    base_url: str = config.LEDGER_URL,
-                   transport: httpx.AsyncBaseTransport | None = None) -> LoadStats:
+                   transport: httpx.AsyncBaseTransport | None = None,
+                   auth: httpx.Auth | None = None) -> LoadStats:
     """Run cfg.concurrency clients for cfg.duration_s; in-flight requests finish (with retries) after."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     run = _Run(cfg, account_ids, log_path)
     limits = httpx.Limits(max_connections=cfg.concurrency * 2, max_keepalive_connections=cfg.concurrency * 2)
-    async with httpx.AsyncClient(base_url=base_url, limits=limits, transport=transport) as client:
+    # Step 24: every request carries the harness's access token (auth.py).
+    # All simulated clients share the one OAuth2 client "harness"; their
+    # request ids are unique ("s<seed>-c<client>-<n>"), so idempotency keys
+    # still never collide between them.
+    auth = auth if auth is not None else ClientCredentials()
+    async with httpx.AsyncClient(base_url=base_url, limits=limits, transport=transport, auth=auth) as client:
         stop_at = time.monotonic() + cfg.duration_s
         try:
             await asyncio.gather(*(run.client_loop(client, i, stop_at) for i in range(cfg.concurrency)))

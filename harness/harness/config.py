@@ -17,3 +17,10 @@ NOTIFICATION_GROUP = "notification-service"
 
 LEDGER_SERVICE = "ledger-service"
 NOTIFICATION_SERVICE = "notification-service"
+
+# Step 24: the ledger requires an OAuth2 access token. The harness gets one
+# from Keycloak with the client-credentials flow, as the "harness" client.
+# The default secret is the dev-only one in keycloak/ledger-realm.json.
+TOKEN_URL = os.environ.get("HARNESS_TOKEN_URL", "http://localhost:8180/realms/ledger/protocol/openid-connect/token")
+CLIENT_ID = os.environ.get("HARNESS_CLIENT_ID", "harness")
+CLIENT_SECRET = os.environ.get("HARNESS_CLIENT_SECRET", "harness-dev-secret")

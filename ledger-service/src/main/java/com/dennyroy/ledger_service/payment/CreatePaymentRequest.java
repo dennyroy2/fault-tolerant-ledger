@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
  * Body of {@code POST /payments}. {@code amount} is in cents.
  *
  * {@code requestId} is the idempotency key (Step 19, D16): required, and
- * unique per client (the {@code X-Client-Id} header). Sending the same
+ * unique per client (the OAuth2 client in the access token, Step 24). Sending the same
  * request id again returns the first request's result without moving money.
  */
 public record CreatePaymentRequest(

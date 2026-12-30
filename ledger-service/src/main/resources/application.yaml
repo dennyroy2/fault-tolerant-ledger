@@ -17,6 +17,23 @@ spring:
     consumer:
       group-id: ledger-service
       auto-offset-reset: earliest
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Step 24: access tokens come from Keycloak's "ledger" realm.
+          # issuer-uri is checked against each token's "iss" claim. Keycloak
+          # is configured (KC_HOSTNAME) to always issue tokens as
+          # localhost:8180, even when reached from inside Docker.
+          issuer-uri: http://localhost:8180/realms/ledger
+          # Where the signing keys are fetched from, on the first token and
+          # whenever a token names an unknown key. Setting this means no
+          # discovery call at startup: the service starts even if Keycloak
+          # is down. In Docker Compose it's overridden to keycloak:8080.
+          jwk-set-uri: http://localhost:8180/realms/ledger/protocol/openid-connect/certs
+          # Tokens must be meant for this service (Keycloak adds this
+          # audience to every client allowed to call it).
+          audiences: ledger-service
 
 ledger:
   outbox:

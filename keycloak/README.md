@@ -1,0 +1,30 @@
+# Keycloak (Step 24)
+
+`ledger-realm.json` is imported when the `keycloak` container starts
+(`start-dev --import-realm`). It defines the `ledger` realm:
+
+| Client | Scopes in its tokens | Used by |
+|---|---|---|
+| `payment-client` | `payments:write`, `accounts:read` | a service that makes payments |
+| `dashboard` | `accounts:read` | a read-only dashboard |
+| `harness` | `payments:write`, `accounts:read`, `accounts:write` | the crash harness |
+
+All three use the **client-credentials** flow only: no users, no browser
+login. Every token carries the audience `ledger-service`, which the ledger
+requires. Tokens live 5 minutes.
+
+Get a token and call the ledger:
+
+```bash
+TOKEN=$(curl -s -d grant_type=client_credentials \
+  -d client_id=payment-client -d client_secret=payment-client-dev-secret \
+  http://localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/accounts/1
+```
+
+**The secrets in this file are for local development only.** They're
+committed so `docker compose up` works with no setup, and they protect
+nothing but a ledger on your own machine. A real deployment would create
+the clients with generated secrets (or private-key JWT client
+authentication) and never put them in source control. The admin console
+is at http://localhost:8180 (user `admin`, password `admin`, also dev-only).

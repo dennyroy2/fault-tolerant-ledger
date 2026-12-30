@@ -166,6 +166,7 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
         long b = createAccount("b", 0);
         String requestId = uniqueId("shared");
 
+        // Two OAuth2 clients (two tokens with different azp claims).
         var fromClient1 = post("/payments", payment(requestId, a, b, 100), "client-1");
         var fromClient2 = post("/payments", payment(requestId, a, b, 100), "client-2");
 
@@ -191,7 +192,7 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
     }
 
     @Test
-    void requestIdAndClientIdAreRequired() {
+    void requestIdIsRequired() {
         long a = createAccount("a", 10_000);
         long b = createAccount("b", 0);
 
@@ -199,10 +200,9 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
         noRequestId.remove("requestId");
         assertThat(post("/payments", noRequestId).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(post("/payments", payment(" ", a, b, 100)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(post("/payments", payment(uniqueId("anon"), a, b, 100), null).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(post("/payments", payment(uniqueId("blank"), a, b, 100), " ").getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // The client id now comes from the access token, so there's no
+        // header to leave out; a request without a token is a 401
+        // (ApiSecurityTests).
         assertThat(balanceOf(a)).isEqualTo(10_000);
     }
 }
