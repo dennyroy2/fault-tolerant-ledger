@@ -20,6 +20,7 @@ import jakarta.servlet.DispatcherType;
  *   POST /accounts        accounts:write
  *   GET  /accounts/{id}   accounts:read
  *   GET  /audit/verification  audit:read (Step 27)
+ *   POST /reconciliation/runs, GET /reconciliation/runs/latest  audit:read (Step 29)
  *   /actuator/health      public (Docker and the harness poll it)
  *   anything else         denied
  * </pre>
@@ -48,6 +49,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/accounts").hasAuthority(ACCOUNTS_WRITE)
                         .requestMatchers(HttpMethod.GET, "/accounts/*").hasAuthority(ACCOUNTS_READ)
                         .requestMatchers(HttpMethod.GET, "/audit/verification").hasAuthority(AUDIT_READ)
+                        .requestMatchers(HttpMethod.POST, "/reconciliation/runs").hasAuthority(AUDIT_READ)
+                        .requestMatchers(HttpMethod.GET, "/reconciliation/runs/latest").hasAuthority(AUDIT_READ)
                         .anyRequest().denyAll())
                 // Step 28: 401/403 carry a problem body; the Bearer header is unchanged.
                 .oauth2ResourceServer(oauth -> oauth

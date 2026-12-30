@@ -665,6 +665,64 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D25. Reconciliation: one read-only snapshot, every cross-check, report but never repair
+
+- **Status:** Decided (Phase 5, Step 29).
+- **Decision:** `ReconciliationJob` runs every 15 minutes
+  (`ledger.reconciliation.cron`; `-` turns it off) and on
+  `POST /reconciliation/runs`. Each run executes ten checks and stores the
+  run and each mismatch in `reconciliation_runs` and
+  `reconciliation_mismatches` (V8). `GET /reconciliation/runs/latest`
+  returns the last one. Both endpoints need `audit:read`: the job reads
+  everything and changes no money, which is the auditor's job.
+- **The checks:**
+  - `CONSERVATION`: the total of all balances equals the total of all
+    opening balances.
+  - `BALANCE_MISMATCH`: each stored balance equals the sum of its ledger
+    lines.
+  - `NEGATIVE_BALANCE`: no balance is below zero.
+  - `UNBALANCED_PAYMENT`: each payment has exactly a -amount line on the
+    sender and a +amount line on the receiver. This is stricter than
+    "sums to zero": it also checks the accounts and the amount.
+  - `MISSING_EVENT`, `DUPLICATE_EVENT`: each payment has exactly one outbox
+    event.
+  - `EVENT_MISMATCH`: the event's paymentId, requestId, accounts and amount
+    equal the payment's.
+  - `UNPUBLISHED_EVENT`: no event is still unpublished after
+    `ledger.reconciliation.publish-grace` (5 min), which would mean a stuck
+    relay or Kafka down.
+  - `AUDIT_CHAIN_BROKEN`: the D23 verifier.
+  - `MISSING_AUDIT_ENTRY`: each account and payment has its audit entry.
+    This also catches the one deletion the hash chain can't see: the newest
+    entry.
+- **One snapshot.** All checks run in a single read-only REPEATABLE READ
+  transaction. A payment commits its balances, lines, event and audit entry
+  together, so in one snapshot it's either all there or not there at all.
+  Payments committing during the run can't create false mismatches. A test
+  reconciles ten times while eight threads make payments, and every run is
+  clean. Without the snapshot, a balance read before a commit and its lines
+  read after it would disagree.
+- **"Published" means Kafka acknowledged it.** `published_at` is set only
+  after Kafka's `acks=all` acknowledgement (D17), so the outbox is the
+  ledger's record of what was published. The job doesn't read the Kafka
+  topic itself: that's a full scan of a growing log on every run, and
+  whether consumers got the event is their own concern (the harness checks
+  that end to end, invariants 6 and 7).
+- **Report, never repair.** A mismatch means something wrote outside the
+  rules (a bug, a manual edit, a restored backup), and the right fix
+  depends on which. Fixing it automatically could hide the cause, or make
+  things worse. Mismatches are logged at ERROR with a count per check, for
+  alerting. At most 1,000 per check are stored per run, and all are counted.
+- **Not covered:** reading the notification service's tables. They're its
+  own schema (D14), and the harness checks them end to end.
+- **Rejected:**
+  - *Reuse the test-only `LedgerInvariants`.* It's test code with fewer
+    checks and no snapshot.
+  - *Several small transactions, one per check.* Cheaper on locks (there
+    are none; it's read-only anyway), but wrong under concurrent writes.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

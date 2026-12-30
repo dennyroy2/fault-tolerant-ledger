@@ -90,6 +90,26 @@ def check_audit_chain(metrics: dict) -> list[str]:
     return notes
 
 
+def check_reconciliation(metrics: dict) -> list[str]:
+    """Step 29: run the ledger's own reconciliation job after the kills. It
+    checks much of what the harness checks, but from inside the service and in
+    Java, so the two must agree: zero mismatches. Adds metrics; returns notes
+    on failure.
+    """
+    try:
+        with httpx.Client(base_url=config.LEDGER_URL, auth=ClientCredentials(), timeout=120) as c:
+            response = c.post("/reconciliation/runs")
+            response.raise_for_status()
+            r = response.json()
+    except httpx.HTTPError as e:
+        metrics["reconciliation_mismatches"] = None
+        return [f"reconciliation not run: {e}"]
+    metrics["reconciliation_mismatches"] = r["mismatchCount"]
+    if r["mismatchCount"]:
+        return [f"RECONCILIATION found {r['mismatchCount']} mismatches: {r['mismatchesByCheck']}"]
+    return []
+
+
 def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | None,
              out_dir: Path) -> RunResult:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -123,6 +143,7 @@ def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | No
     if malformed:
         report.metrics["malformed_events"] = malformed
     notes.extend(check_audit_chain(report.metrics))
+    notes.extend(check_reconciliation(report.metrics))
 
     result = RunResult(seed, kill_log, stats, report, round(time.monotonic() - started, 1), out_dir, notes)
     (out_dir / "result.json").write_text(json.dumps({

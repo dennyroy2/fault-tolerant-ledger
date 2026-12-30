@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
-@EnableScheduling  // runs the outbox relay (Step 20)
+@EnableScheduling  // runs the outbox relay (Step 20) and the reconciliation job (Step 29)
 public class LedgerServiceApplication {
 
 	public static void main(String[] args) {

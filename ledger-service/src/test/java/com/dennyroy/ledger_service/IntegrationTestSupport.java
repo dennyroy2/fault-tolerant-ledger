@@ -55,6 +55,8 @@ public abstract class IntegrationTestSupport {
     static void encryptionKey(DynamicPropertyRegistry registry) {
         registry.add("ledger.encryption.key", () -> TEST_ENCRYPTION_KEY);
         registry.add("ledger.audit.key", () -> TEST_AUDIT_KEY);
+        // Step 29: no scheduled reconciliation during tests; they run it themselves.
+        registry.add("ledger.reconciliation.cron", () -> "-");
     }
 
     @LocalServerPort

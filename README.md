@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -288,6 +288,36 @@ invariants and seeds, and you can see them without signing in. The branch
 has been deleted, and its run stays in the Actions history.
 
 ---
+
+## Reconciliation
+
+Every 15 minutes (and on demand), the ledger checks itself and records the
+result (Step 29, [D25](docs/decisions.md)). It reads one consistent snapshot
+and checks that:
+
+- money is conserved (total balances = total opening balances);
+- every stored balance equals the sum of its ledger lines, and none is negative;
+- every payment has exactly its two ledger lines (-amount, +amount);
+- every payment has exactly one outbox event, the event says what the payment
+  says, and none stays unpublished for more than 5 minutes;
+- the audit chain is intact and every account and payment has its entry.
+
+It only reports; it never changes data. Each run and each mismatch is stored
+(`reconciliation_runs`, `reconciliation_mismatches`), and mismatches are logged
+at ERROR. After every crash run the harness runs it too, so the ledger's own
+Java check and the harness's Python checker have to agree.
+
+| Claim | Proof |
+|---|---|
+| Healthy data: zero mismatches, even while payments commit during the run. | [`ReconciliationTests.healthyDataHasZeroMismatches`](ledger-service/src/test/java/com/dennyroy/ledger_service/reconciliation/ReconciliationTests.java), [`paymentsCommittingDuringTheRunAreNotFalseMismatches`](ledger-service/src/test/java/com/dennyroy/ledger_service/reconciliation/ReconciliationTests.java), and 0 after every nightly crash run |
+| A mismatch created by hand is flagged, and nothing else is: a balance edited outside the ledger, a missing ledger line, a missing, duplicated, altered or stuck event, a deleted audit entry. | [`ReconciliationMismatchTests`](ledger-service/src/test/java/com/dennyroy/ledger_service/reconciliation/ReconciliationMismatchTests.java) (one test per kind) |
+| It catches the deletion of the newest audit entry, which the hash chain alone can't (D23). | [`deletingTheNewestAuditEntryIsCaughtHereThoughTheChainCannotSeeIt`](ledger-service/src/test/java/com/dennyroy/ledger_service/reconciliation/ReconciliationMismatchTests.java) |
+
+```bash
+# Run it now (the "auditor" client; see Running it below for getting a token):
+curl -s -X POST localhost:8080/reconciliation/runs -H "Authorization: Bearer $AUDIT"
+curl -s localhost:8080/reconciliation/runs/latest  -H "Authorization: Bearer $AUDIT"
+```
 
 ## Running it
 

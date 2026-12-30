@@ -59,6 +59,12 @@ ledger:
     # random bytes, from the environment only, like the encryption key.
     # Losing it means the existing chain can no longer be verified.
     key: ${LEDGER_AUDIT_KEY:}
+  reconciliation:
+    # Step 29: when the reconciliation job runs (Spring cron: s m h d M w).
+    # "-" turns the schedule off; POST /reconciliation/runs still works.
+    cron: "0 */15 * * * *"
+    # An event still unpublished after this is reported as stuck.
+    publish-grace: PT5M
   outbox:
     poll-interval-ms: 50     # how often the relay looks for unpublished events
     batch-size: 500          # rows per Kafka round trip
