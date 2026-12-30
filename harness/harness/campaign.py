@@ -68,3 +68,9 @@ def run_campaign(name: str, runs: int, seed_start: int, load_cfg: LoadConfig,
                   f"payments, money {result.report.metrics.get('money_delta', 0):+9d}c, violations "
                   + " ".join(f"{i}:{c[i]}" for i in range(1, 8)), flush=True)
     return csv_path
+
+
+def violated_runs(csv_path: Path) -> list[dict]:
+    """The rows of a campaign CSV in which any invariant was violated (Step 23)."""
+    with csv_path.open() as f:
+        return [r for r in csv.DictReader(f) if int(r["violations_total"] or 0) > 0]

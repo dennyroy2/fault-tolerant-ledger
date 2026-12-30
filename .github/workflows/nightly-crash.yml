@@ -1,0 +1,137 @@
+# Step 23: a short crash campaign every night. Both services run in
+# containers on the runner and are SIGKILLed at seeded random moments while
+# the harness sends payments; then all seven invariants are checked. The job
+# fails if any run violated any invariant.
+#
+# The seeds change every night (they're derived from the date), so each night
+# tests kill schedules no earlier run has tried. Any failing run can be
+# replayed locally from its seed; the command is printed in the job summary.
+
+name: Nightly crash run
+
+on:
+  schedule:
+    - cron: '17 3 * * *'          # 03:17 UTC every night
+  workflow_dispatch:               # "Run workflow" button in the Actions tab
+    inputs:
+      runs:
+        description: Runs per experiment
+        default: '5'
+  push:
+    # Also run when the harness or this workflow changes on main, and on any
+    # crash-test/** branch (used to check that a reintroduced bug turns it red).
+    branches: [main, 'crash-test/**']
+    paths:
+      - '.github/workflows/nightly-crash.yml'
+      - 'harness/**'
+      - 'ledger-service/src/main/**'
+      - 'notification-service/src/main/**'
+      - 'docker-compose.yml'
+
+concurrency:
+  group: nightly-crash-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  crash:
+    name: crash campaign
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: harness
+    env:
+      RUNS: ${{ inputs.runs || '5' }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: harness/requirements.txt
+
+      - name: Install harness dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build both services' images
+        working-directory: .
+        run: docker compose --profile apps build
+
+      - name: Start the stack
+        working-directory: .
+        run: docker compose --profile apps up -d --wait
+
+      - name: Pick tonight's seeds
+        id: seeds
+        # e.g. 2026-12-29 -> 2026122900 (contention) and 2026122950 (isolated)
+        run: |
+          base=$(date -u +%Y%m%d)00
+          echo "crash=$base" >> "$GITHUB_OUTPUT"
+          echo "isolated=$((base + 50))" >> "$GITHUB_OUTPUT"
+
+      # Same settings as the Step 22 campaign (v2-final-crash).
+      - name: 'Experiment 1: concurrency + crashes'
+        id: crash
+        continue-on-error: true    # still run experiment 2; the verdict step fails the job
+        run: >-
+          python -m harness campaign --fail-on-violation --name nightly-crash
+          --runs "$RUNS" --seed ${{ steps.seeds.outputs.crash }}
+          --concurrency 20 --accounts 10 --duplicate-rate 0.05 --duration 15
+
+      # Same settings as v2-final-crash-isolated.
+      - name: 'Experiment 2: crashes, contention removed'
+        id: isolated
+        continue-on-error: true
+        run: >-
+          python -m harness campaign --fail-on-violation --name nightly-crash-isolated
+          --runs "$RUNS" --seed ${{ steps.seeds.outputs.isolated }}
+          --concurrency 10 --accounts 1000 --duplicate-rate 0 --duration 15
+          --min-gap 2 --max-gap 5 --min-down 0.5 --max-down 2
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          {
+            echo "## Nightly crash run"
+            echo
+            echo "Experiment 1 (seeds from ${{ steps.seeds.outputs.crash }}): **${{ steps.crash.outcome }}**  "
+            echo "Experiment 2 (seeds from ${{ steps.seeds.outputs.isolated }}): **${{ steps.isolated.outcome }}**"
+            echo
+            csvs=$(ls results/nightly-crash/runs.csv results/nightly-crash-isolated/runs.csv 2>/dev/null || true)
+            if [ -n "$csvs" ]; then python -m harness summarize $csvs; fi
+            echo
+            echo "Replay a run locally: \`python -m harness crash --seed <seed> <same options as the step>\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save service logs
+        if: always()
+        working-directory: .
+        run: |
+          mkdir -p harness/results/logs
+          for s in ledger-service notification-service postgres kafka; do
+            docker compose --profile apps logs --no-color "$s" > "harness/results/logs/$s.log" 2>&1 || true
+          done
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-crash-results
+          path: |
+            harness/results/nightly-crash/
+            harness/results/nightly-crash-isolated/
+            harness/results/logs/
+          retention-days: 30
+
+      - name: Verdict
+        if: always()
+        run: |
+          if [ "${{ steps.crash.outcome }}" != success ] || [ "${{ steps.isolated.outcome }}" != success ]; then
+            echo "::error::At least one crash run violated an invariant (or the campaign errored). See the job summary."
+            exit 1
+          fi
+          echo "All runs held all seven invariants."

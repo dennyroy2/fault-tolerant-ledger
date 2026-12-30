@@ -118,6 +118,14 @@ def cmd_campaign(args) -> int:
           f"{cfg.duration_s:.0f}s, {cfg.accounts} accounts, faults={'off' if args.no_faults else args.kill}")
     path = run_campaign(args.name, args.runs, args.seed, cfg, fault_config(args))
     print(f"Results: {path}")
+    if args.fail_on_violation:
+        from .campaign import violated_runs
+        bad = violated_runs(path)
+        if bad:
+            print(f"FAILED: {len(bad)}/{args.runs} runs violated an invariant (seeds "
+                  + ", ".join(r["seed"] for r in bad) + ")")
+            return 1
+        print(f"OK: all {args.runs} runs held all seven invariants")
     return 0
 
 
@@ -155,6 +163,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("campaign", help="many crash runs, results to results/<name>/runs.csv (Step 16)")
     p.add_argument("--name", required=True, help="experiment name; results go to results/<name>/")
     p.add_argument("--runs", type=int, default=10)
+    p.add_argument("--fail-on-violation", action="store_true",
+                   help="exit with status 1 if any run violated an invariant (for CI, Step 23)")
     add_load_args(p)
     add_fault_args(p)
     p.set_defaults(func=cmd_campaign)

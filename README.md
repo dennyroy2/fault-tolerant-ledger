@@ -1,5 +1,8 @@
 # Fault-Tolerant Ledger
 
+[![CI](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/ci.yml)
+[![Nightly crash run](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/nightly-crash.yml/badge.svg)](https://github.com/dennyroy2/fault-tolerant-ledger/actions/workflows/nightly-crash.yml)
+
 A payment ledger in Java/Spring Boot that moves money between accounts,
 announces every payment over Kafka, and **tests whether it can lose,
 duplicate, or invent money** with an automated harness that fires
@@ -10,7 +13,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 (nightly CI crash run) next.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23: the same crash campaign, shorter, runs [every night in CI](#nightly-crash-run-in-ci).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -214,6 +217,22 @@ Raw data: [`v2-final-crash/runs.csv`](harness/results/v2-final-crash/runs.csv),
 [`v2-final-crash-isolated/runs.csv`](harness/results/v2-final-crash-isolated/runs.csv),
 plus one JSON per run with the kill schedule and every checker result.
 
+### Nightly crash run in CI
+
+[`nightly-crash.yml`](.github/workflows/nightly-crash.yml) runs a short
+version of the Step 22 campaign on a GitHub runner every night at 03:17 UTC,
+and whenever the services, the harness or `docker-compose.yml` change on
+`main`. It builds both images, starts the stack, and runs 5 crash runs of
+each experiment with the same settings as above. The job **fails if any run
+violates any invariant** (`campaign --fail-on-violation`).
+
+- Seeds come from the date (e.g. `2026122900`–`04` and `2026122950`–`54`),
+  so each night tries kill schedules no earlier run has.
+- The job summary has the results table and the seeds. The CSVs, per-run
+  JSON and all four containers' logs are uploaded as an artifact (kept 30 days).
+- You can also start it from the Actions tab ("Run workflow") and choose
+  how many runs.
+
 ---
 
 ## Running it
@@ -252,6 +271,7 @@ docker compose -f ../docker-compose.yml --profile apps up -d --build
 .venv/bin/python -m harness schedule --seed 7          # show a seed's kill schedule
 .venv/bin/python -m harness crash --seed 7             # one full crash run
 .venv/bin/python -m harness campaign --name my-run --runs 10 --seed 1
+.venv/bin/python -m harness campaign --name my-run --runs 10 --seed 1 --fail-on-violation   # exit 1 on any violation (CI)
 .venv/bin/python -m harness summarize results/my-run/runs.csv
 ```
 
