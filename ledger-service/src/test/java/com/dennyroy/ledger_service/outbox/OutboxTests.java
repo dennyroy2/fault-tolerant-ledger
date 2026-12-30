@@ -73,8 +73,8 @@ class OutboxTests extends IntegrationTestSupport {
 
     @Test
     void committedPaymentHasOneOutboxRowThatTheRelayPublishes() throws Exception {
-        long a = createAccount("a", 1_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(1_000);
+        long b = createAccount(0);
 
         long paymentId = pay(a, b, 250);
 
@@ -90,8 +90,8 @@ class OutboxTests extends IntegrationTestSupport {
 
     @Test
     void rejectedPaymentsAndReplaysAddNoOutboxRows() {
-        long a = createAccount("a", 100);
-        long b = createAccount("b", 0);
+        long a = createAccount(100);
+        long b = createAccount(0);
         long before = totalOutboxRows();
 
         // Refused, rolled back, and replayed requests write no event: no phantoms.
@@ -108,8 +108,8 @@ class OutboxTests extends IntegrationTestSupport {
 
     @Test
     void rowLeftUnpublishedByACrashIsSentAgainWithTheSameEventId() throws Exception {
-        long a = createAccount("a", 1_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(1_000);
+        long b = createAccount(0);
         long paymentId = pay(a, b, 100);
         assertThat(published(paymentId, Duration.ofSeconds(10))).isTrue();
 

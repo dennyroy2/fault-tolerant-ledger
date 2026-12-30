@@ -7,6 +7,7 @@ import com.dennyroy.ledger_service.account.Account;
 import com.dennyroy.ledger_service.account.AccountRepository;
 import com.dennyroy.ledger_service.ledger.LedgerEntryRepository;
 import com.dennyroy.ledger_service.payment.IdempotencyKeyRepository.StoredKey;
+import com.dennyroy.ledger_service.web.NotAccountOwnerException;
 import com.dennyroy.ledger_service.web.NotFoundException;
 
 /**
@@ -17,6 +18,8 @@ import com.dennyroy.ledger_service.web.NotFoundException;
  * the stored result.
  * Step 20: the PaymentCompleted event is written to the outbox in the same
  * transaction, and the outbox relay publishes it.
+ * Step 25: only the client that owns the sending account can move money out
+ * of it. Anyone may pay into any account.
  */
 @Service
 public class PaymentService {
@@ -98,6 +101,14 @@ public class PaymentService {
         Account first = lockAccount(Math.min(fromId, toId));
         Account second = lockAccount(Math.max(fromId, toId));
         Account from = first.id() == fromId ? first : second;
+
+        // Step 25: the caller must own the account the money leaves. Thrown
+        // inside the transaction, so it rolls back like a 404: nothing moves
+        // and the idempotency key is released (it was the caller's mistake,
+        // not an outcome worth replaying).
+        if (!from.ownerClient().equals(clientId)) {
+            throw new NotAccountOwnerException(fromId);
+        }
 
         // Safe now: no other transaction can change this balance until we
         // commit, so the value we check is the value we update.

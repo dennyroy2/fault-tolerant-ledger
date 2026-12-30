@@ -10,18 +10,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
 import com.dennyroy.ledger_service.IntegrationTestSupport;
+import com.dennyroy.ledger_service.security.TestTokens;
 
 class AccountApiTests extends IntegrationTestSupport {
 
     @Test
     void createsAccountAndReadsItBack() {
-        var created = post("/accounts", Map.of("ownerClient", "client-a", "openingBalance", 10_000));
+        var created = post("/accounts", Map.of("openingBalance", 10_000), "client-a");
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         long id = ((Number) created.getBody().get("id")).longValue();
         assertThat(created.getHeaders().getLocation()).hasToString("/accounts/" + id);
 
-        var read = get("/accounts/" + id);
+        var read = getWithToken("/accounts/" + id, TestTokens.forClient("client-a"));
 
         assertThat(read.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(read.getBody())
@@ -31,7 +32,7 @@ class AccountApiTests extends IntegrationTestSupport {
 
     @Test
     void openingBalanceIsRecordedAsALedgerLine() {
-        long id = createAccount("client-a", 2_500);
+        long id = createAccount(2_500);
 
         @SuppressWarnings("unchecked")
         var entries = (List<Map<String, Object>>) get("/accounts/" + id).getBody().get("recentEntries");
@@ -44,8 +45,8 @@ class AccountApiTests extends IntegrationTestSupport {
 
     @Test
     void twoAccountsAreIndependent() {
-        long a = createAccount("client-a", 100);
-        long b = createAccount("client-b", 200);
+        long a = createAccount(100);
+        long b = createAccount(200);
 
         assertThat(balanceOf(a)).isEqualTo(100);
         assertThat(balanceOf(b)).isEqualTo(200);
@@ -64,14 +65,14 @@ class AccountApiTests extends IntegrationTestSupport {
 
     @Test
     void rejectsNegativeOpeningBalance() {
-        var response = post("/accounts", Map.of("ownerClient", "client-a", "openingBalance", -1));
+        var response = post("/accounts", Map.of("openingBalance", -1));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    void rejectsMissingOwner() {
-        var response = post("/accounts", Map.of("openingBalance", 100));
+    void rejectsMissingOpeningBalance() {
+        var response = post("/accounts", Map.of());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }

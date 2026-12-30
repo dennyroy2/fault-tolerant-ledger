@@ -41,8 +41,8 @@ class PaymentHappyPathTests extends IntegrationTestSupport {
 
     @Test
     void paymentsBetweenTheSamePairInBothDirections() {
-        long a = createAccount("client-a", 1_000);
-        long b = createAccount("client-b", 1_000);
+        long a = createAccount(1_000);
+        long b = createAccount(1_000);
 
         pay(a, b, 300);   // a 700,  b 1300
         pay(b, a, 500);   // a 1200, b 800
@@ -56,8 +56,8 @@ class PaymentHappyPathTests extends IntegrationTestSupport {
 
     @Test
     void canSpendExactlyTheWholeBalanceButNotOneCentMore() {
-        long a = createAccount("client-a", 500);
-        long b = createAccount("client-b", 0);
+        long a = createAccount(500);
+        long b = createAccount(0);
 
         pay(a, b, 500);
         var overdraft = post("/payments", Map.of("requestId", "r", "fromAccountId", a, "toAccountId", b, "amount", 1));
@@ -71,10 +71,10 @@ class PaymentHappyPathTests extends IntegrationTestSupport {
     @Test
     void sequentialRoundRobinKeepsEveryInvariantAndPublishesOneEventPerPayment() {
         long[] accounts = {
-                createAccount("client-a", 10_000),
-                createAccount("client-b", 10_000),
-                createAccount("client-c", 10_000),
-                createAccount("client-d", 10_000) };
+                createAccount(10_000),
+                createAccount(10_000),
+                createAccount(10_000),
+                createAccount(10_000) };
         long totalBefore = 40_000;
 
         Set<Long> paymentIds = new HashSet<>();

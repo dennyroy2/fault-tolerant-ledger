@@ -13,7 +13,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Step 24 done, [OAuth2 between services](#security).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Steps 24–25 done, [OAuth2 between services and account ownership](#security).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -63,10 +63,13 @@ Each claim links to the test that proves it. The tests run in CI on every push.
 | Each endpoint needs its own scope (`payments:write`, `accounts:write`, `accounts:read`). A token without it gets **403**, and the rejected request moves no money. | [`tokensWithoutTheEndpointsScopeGet403`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java), [`eachScopeIsEnoughForItsOwnEndpoint`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
 | Endpoints not on the list are denied, even with every scope. | [`endpointsThatAreNotListedAreDeniedEvenWithAllScopes`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
 | The caller's identity, which scopes idempotency keys, comes from the signed token, not from a header the caller controls. | [`theClientComesFromTheTokenNotFromAHeader`](ledger-service/src/test/java/com/dennyroy/ledger_service/security/ApiSecurityTests.java) |
+| An account belongs to the client whose token opened it. It can't be opened in another client's name. | [`AccountOwnershipTests.theOwnerIsTheClientThatOpenedTheAccountNotTheBody`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
+| Client B gets **403** reading client A's account, and sees no balance or history. | [`clientBCannotReadClientAsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
+| Client B gets **403** sending money from client A's account, and nothing moves. Paying *into* another client's account is allowed. | [`clientBCannotSendMoneyFromClientAsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java), [`anyoneCanPayIntoAnotherClientsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
 | The real Keycloak wiring (issuer, audience, JWKS, scopes) works end to end. | the [nightly crash run](#nightly-crash-run-in-ci): every harness request goes through it |
 
 Clients and scopes are in [`keycloak/`](keycloak/README.md), and the design
-is in [D20](docs/decisions.md). The client secrets in the realm file are for
+is in [D20](docs/decisions.md) and [D21](docs/decisions.md). The client secrets in the realm file are for
 local development only.
 
 ## The invariants
@@ -290,7 +293,7 @@ TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=harness \
      -d client_secret=harness-dev-secret \
      localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
 curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer $TOKEN" \
-     -H 'Content-Type: application/json' -d '{"ownerClient":"alice","openingBalance":10000}'
+     -H 'Content-Type: application/json' -d '{"openingBalance":10000}'   # owned by "harness"
 curl -s -X POST localhost:8080/payments -H "Authorization: Bearer $TOKEN" \
      -H 'Content-Type: application/json' \
      -d '{"requestId":"r1","fromAccountId":1,"toAccountId":2,"amount":2550}'

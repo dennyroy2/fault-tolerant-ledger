@@ -33,8 +33,8 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void movesMoneyAndWritesTwoLinesSummingToZero() {
-        long a = createAccount("client-a", 10_000);
-        long b = createAccount("client-b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
 
         var response = post("/payments", payment(a, b, 2_500));
 
@@ -56,8 +56,8 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void publishesExactlyOnePaymentCompletedEvent() {
-        long a = createAccount("client-a", 1_000);
-        long b = createAccount("client-b", 0);
+        long a = createAccount(1_000);
+        long b = createAccount(0);
 
         var response = post("/payments", payment(a, b, 400));
         long paymentId = ((Number) response.getBody().get("id")).longValue();
@@ -74,8 +74,8 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void rejectsInsufficientFundsAndChangesNothing() {
-        long a = createAccount("client-a", 100);
-        long b = createAccount("client-b", 0);
+        long a = createAccount(100);
+        long b = createAccount(0);
 
         var response = post("/payments", payment(a, b, 101));
 
@@ -89,8 +89,8 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void rejectsZeroAndNegativeAmounts() {
-        long a = createAccount("client-a", 100);
-        long b = createAccount("client-b", 0);
+        long a = createAccount(100);
+        long b = createAccount(0);
 
         assertThat(post("/payments", payment(a, b, 0)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(post("/payments", payment(a, b, -50)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -106,7 +106,7 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void rejectsPaymentToSameAccount() {
-        long a = createAccount("client-a", 100);
+        long a = createAccount(100);
 
         var response = post("/payments", payment(a, a, 10));
 
@@ -116,7 +116,7 @@ class PaymentApiTests extends IntegrationTestSupport {
 
     @Test
     void rejectsUnknownAccount() {
-        long a = createAccount("client-a", 100);
+        long a = createAccount(100);
 
         var response = post("/payments", payment(a, 999_999_999L, 10));
 

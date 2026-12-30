@@ -45,11 +45,11 @@ class ApiSecurityTests extends IntegrationTestSupport {
 
     @Test
     void requestsWithoutATokenGet401() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
 
         var pay = postWithToken("/payments", payment(a, b), null);
-        var open = postWithToken("/accounts", Map.of("ownerClient", "x", "openingBalance", 5), null);
+        var open = postWithToken("/accounts", Map.of("openingBalance", 5), null);
         var read = getWithToken("/accounts/" + a, null);
 
         for (var response : new ResponseEntity<?>[] {pay, open, read}) {
@@ -61,8 +61,8 @@ class ApiSecurityTests extends IntegrationTestSupport {
 
     @Test
     void untrustworthyTokensGet401() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         var all = new String[] {PAYMENTS_WRITE, ACCOUNTS_READ, ACCOUNTS_WRITE};
 
         var tokens = Map.of(
@@ -87,8 +87,8 @@ class ApiSecurityTests extends IntegrationTestSupport {
     void aTokenWhosePayloadWasEditedGets401() {
         // A read-only client rewrites its own token to grant itself
         // payments:write. The signature no longer matches the payload.
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String[] parts = TestTokens.token("dashboard").scopes(ACCOUNTS_READ).encode().split("\\.");
         String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8)
                 .replace("\"accounts:read\"", "\"accounts:read payments:write\"");
@@ -105,13 +105,13 @@ class ApiSecurityTests extends IntegrationTestSupport {
 
     @Test
     void tokensWithoutTheEndpointsScopeGet403() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String readOnly = TestTokens.token("dashboard").scopes(ACCOUNTS_READ).encode();
         String paymentsOnly = TestTokens.token("payment-client").scopes(PAYMENTS_WRITE).encode();
 
         var payWithReadOnly = postWithToken("/payments", payment(a, b), readOnly);
-        var openWithReadOnly = postWithToken("/accounts", Map.of("ownerClient", "x", "openingBalance", 5), readOnly);
+        var openWithReadOnly = postWithToken("/accounts", Map.of("openingBalance", 5), readOnly);
         var readWithPaymentsOnly = getWithToken("/accounts/" + a, paymentsOnly);
 
         for (var response : new ResponseEntity<?>[] {payWithReadOnly, openWithReadOnly, readWithPaymentsOnly}) {
@@ -123,16 +123,19 @@ class ApiSecurityTests extends IntegrationTestSupport {
 
     @Test
     void eachScopeIsEnoughForItsOwnEndpoint() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        // Each client uses its own accounts (Step 25: only the owner may
+        // send from or read an account).
+        long a = createAccountAs("payment-client", 10_000);
+        long b = createAccount(0);
+        long dashboards = createAccountAs("dashboard", 0);
 
         assertThat(postWithToken("/payments", payment(a, b),
                 TestTokens.token("payment-client").scopes(PAYMENTS_WRITE).encode()).getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
-        assertThat(getWithToken("/accounts/" + a,
+        assertThat(getWithToken("/accounts/" + dashboards,
                 TestTokens.token("dashboard").scopes(ACCOUNTS_READ).encode()).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
-        assertThat(postWithToken("/accounts", Map.of("ownerClient", "x", "openingBalance", 5),
+        assertThat(postWithToken("/accounts", Map.of("openingBalance", 5),
                 TestTokens.token("harness").scopes(ACCOUNTS_WRITE).encode()).getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(balanceOf(b)).isEqualTo(100);
@@ -149,8 +152,8 @@ class ApiSecurityTests extends IntegrationTestSupport {
         // Before Step 24 the client was the X-Client-Id header, so a caller
         // could pick any identity. Now the header is ignored: the same token
         // with a different header is the same client, so the repeat is a replay.
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccountAs("client-x", 10_000);
+        long b = createAccount(0);
         var body = payment(a, b);
         String token = TestTokens.forClient("client-x");
 
@@ -165,6 +168,6 @@ class ApiSecurityTests extends IntegrationTestSupport {
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(second.getHeaders().getFirst(PaymentController.REPLAYED_HEADER)).isEqualTo("true");
         assertThat(second.getBody().get("id")).isEqualTo(first.getBody().get("id"));
-        assertThat(balanceOf(a)).isEqualTo(9_900);
+        assertThat(balanceOf(a, "client-x")).isEqualTo(9_900);
     }
 }

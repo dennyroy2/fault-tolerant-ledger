@@ -80,16 +80,31 @@ public abstract class IntegrationTestSupport {
         return request.retrieve().toEntity(JSON_OBJECT);
     }
 
-    /** Creates an account through the API and returns its id. */
-    protected long createAccount(String owner, long openingBalance) {
-        var response = post("/accounts", Map.of("ownerClient", owner, "openingBalance", openingBalance));
+    /** Opens an account owned by {@link #TEST_CLIENT} and returns its id. */
+    protected long createAccount(long openingBalance) {
+        return createAccountAs(TEST_CLIENT, openingBalance);
+    }
+
+    /** Opens an account owned by {@code clientId} (the owner is whoever's token opens it, Step 25). */
+    protected long createAccountAs(String clientId, long openingBalance) {
+        var response = post("/accounts", Map.of("openingBalance", openingBalance), clientId);
         if (!response.getStatusCode().is2xxSuccessful()) {
             throw new IllegalStateException("account creation failed: " + response);
         }
         return ((Number) response.getBody().get("id")).longValue();
     }
 
+    /** Balance of an account owned by {@link #TEST_CLIENT}. */
     protected long balanceOf(long accountId) {
-        return ((Number) get("/accounts/" + accountId).getBody().get("balance")).longValue();
+        return balanceOf(accountId, TEST_CLIENT);
+    }
+
+    /** Balance of an account, read through the API as its owner {@code clientId}. */
+    protected long balanceOf(long accountId, String clientId) {
+        var response = getWithToken("/accounts/" + accountId, TestTokens.forClient(clientId));
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new IllegalStateException("reading account " + accountId + " failed: " + response);
+        }
+        return ((Number) response.getBody().get("balance")).longValue();
     }
 }

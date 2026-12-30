@@ -68,10 +68,10 @@ class PaymentConcurrencyTests extends IntegrationTestSupport {
     @Test
     void thousandConcurrentPaymentsFromOneHotAccount() throws Exception {
         // The hot account can afford exactly 600 of the 1,000 payments of 100.
-        long hot = createAccount("hot", 60_000);
+        long hot = createAccount(60_000);
         long[] receivers = new long[10];
         for (int i = 0; i < receivers.length; i++) {
-            receivers[i] = createAccount("receiver-" + i, 0);
+            receivers[i] = createAccount(0);
         }
 
         var statuses = fireConcurrently(i -> new Send(hot, receivers[i % receivers.length], 100));
@@ -98,8 +98,8 @@ class PaymentConcurrencyTests extends IntegrationTestSupport {
         // A→B and B→A at the same time: in v1 each locked its sender's row
         // first, so the two could wait on each other forever (PostgreSQL then
         // kills one after 1 s with "deadlock detected", a 500).
-        long a = createAccount("a", 100_000);
-        long b = createAccount("b", 100_000);
+        long a = createAccount(100_000);
+        long b = createAccount(100_000);
 
         var statuses = fireConcurrently(i -> i % 2 == 0 ? new Send(a, b, 7) : new Send(b, a, 7));
 

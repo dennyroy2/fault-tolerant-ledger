@@ -6,14 +6,16 @@
 | Client | Scopes in its tokens | Used by |
 |---|---|---|
 | `payment-client` | `payments:write`, `accounts:read` | a service that makes payments |
-| `dashboard` | `accounts:read` | a read-only dashboard |
+| `dashboard` | `accounts:read` | a read-only dashboard (of its own accounts: Step 25, D21) |
 | `harness` | `payments:write`, `accounts:read`, `accounts:write` | the crash harness |
 
 All three use the **client-credentials** flow only: no users, no browser
 login. Every token carries the audience `ledger-service`, which the ledger
 requires. Tokens live 5 minutes.
 
-Get a token and call the ledger:
+Every account belongs to the client that opened it, and only that client
+can read it or send money from it (Step 25). Get a token and call the
+ledger:
 
 ```bash
 TOKEN=$(curl -s -d grant_type=client_credentials \

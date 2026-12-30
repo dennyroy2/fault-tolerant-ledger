@@ -415,6 +415,47 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D21. Account ownership: the opener's client owns the account; only the owner reads or sends from it
+
+- **Status:** Decided (Phase 4, Step 25).
+- **Decision:**
+  - An account is owned by the OAuth2 client whose token opened it (the
+    `azp` claim, D20), stored in `accounts.owner_client`. The `ownerClient`
+    field the API used to take in the body is gone. If a client sends it
+    anyway it's ignored, so nobody can open an account in someone else's name.
+  - `GET /accounts/{id}`: only the owner may read it.
+  - `POST /payments`: the caller must own the **sending** account. The
+    receiving account can belong to anyone, since paying another client is
+    the point of a payment.
+  - Someone else's account gets **403** with an RFC 7807 body
+    (`not-account-owner`, "Not your account"), with no balance or history.
+    An account that doesn't exist is still **404**.
+- **Where the payment check runs:** inside the payment transaction, right
+  after the two row locks (D15) and before the funds check. It throws, so the
+  transaction rolls back and nothing moves. The idempotency key claimed at the
+  start is released too, as with a 404: a request that was never allowed
+  isn't an outcome worth replaying, and the client can reuse the id for a
+  corrected request.
+- **Consequences:**
+  - The harness's accounts all belong to the `harness` client, which all
+    its simulated clients share (D20), so they can still send from any
+    account.
+  - The `dashboard` client (`accounts:read`) can now only read accounts it
+    owns. Reading other clients' accounts would need its own explicit scope
+    (e.g. `accounts:read-all`). That isn't added until something needs it.
+- **Rejected:**
+  - *404 for someone else's account*, which would hide that the id exists.
+    It leaks less, but the roadmap specifies 403, and account ids aren't
+    secret here: they appear in every payment and event. Worth revisiting if
+    ids ever become guessable identifiers of real people.
+  - *Keep `ownerClient` in the body and check it equals the caller.* That
+    leaves two sources for one fact, and only one of them can be trusted.
+  - *Check ownership in the controller before the transaction.* That needs
+    an extra read of the account outside the lock, and it could disagree with
+    what the transaction then sees. The check belongs with the row it's about.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

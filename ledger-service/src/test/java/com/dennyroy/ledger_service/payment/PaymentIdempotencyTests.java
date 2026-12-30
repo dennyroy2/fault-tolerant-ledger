@@ -63,8 +63,8 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void sameRequestSentOneHundredTimesInARowMovesMoneyOnce() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String requestId = uniqueId("seq");
         var body = payment(requestId, a, b, 2_500);
 
@@ -90,8 +90,8 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void sameRequestSentOneHundredTimesAtOnceMovesMoneyOnce() throws Exception {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String requestId = uniqueId("par");
         var body = payment(requestId, a, b, 2_500);
 
@@ -125,9 +125,9 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void insufficientFundsResultIsStoredAndReplayed() {
-        long a = createAccount("a", 100);
-        long b = createAccount("b", 0);
-        long topUp = createAccount("top-up", 1_000);
+        long a = createAccount(100);
+        long b = createAccount(0);
+        long topUp = createAccount(1_000);
         String requestId = uniqueId("broke");
 
         var first = post("/payments", payment(requestId, a, b, 500));
@@ -148,8 +148,8 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void reusingARequestIdForADifferentPaymentIsRejected() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String requestId = uniqueId("reuse");
 
         assertThat(post("/payments", payment(requestId, a, b, 100)).getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -162,13 +162,15 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void differentClientsCanUseTheSameRequestId() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        // Two OAuth2 clients (two tokens with different azp claims), each
+        // paying from its own account (Step 25).
+        long a1 = createAccountAs("client-1", 10_000);
+        long a2 = createAccountAs("client-2", 10_000);
+        long b = createAccount(0);
         String requestId = uniqueId("shared");
 
-        // Two OAuth2 clients (two tokens with different azp claims).
-        var fromClient1 = post("/payments", payment(requestId, a, b, 100), "client-1");
-        var fromClient2 = post("/payments", payment(requestId, a, b, 100), "client-2");
+        var fromClient1 = post("/payments", payment(requestId, a1, b, 100), "client-1");
+        var fromClient2 = post("/payments", payment(requestId, a2, b, 100), "client-2");
 
         assertThat(fromClient1.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(fromClient2.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -178,8 +180,8 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void aRequestThatFailedValidationDoesNotUseUpItsKey() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
         String requestId = uniqueId("retry-after-404");
 
         // Unknown account: the transaction rolls back, key included...
@@ -193,8 +195,8 @@ class PaymentIdempotencyTests extends IntegrationTestSupport {
 
     @Test
     void requestIdIsRequired() {
-        long a = createAccount("a", 10_000);
-        long b = createAccount("b", 0);
+        long a = createAccount(10_000);
+        long b = createAccount(0);
 
         var noRequestId = payment("x", a, b, 100);
         noRequestId.remove("requestId");

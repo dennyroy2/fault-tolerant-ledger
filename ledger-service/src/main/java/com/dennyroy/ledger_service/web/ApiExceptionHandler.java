@@ -32,6 +32,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "not-found", "Not found", ex.getMessage());
     }
 
+    @ExceptionHandler(NotAccountOwnerException.class)
+    ProblemDetail handleNotAccountOwner(NotAccountOwnerException ex) {
+        return problem(HttpStatus.FORBIDDEN, "not-account-owner", "Not your account", ex.getMessage());
+    }
+
     @ExceptionHandler(InsufficientFundsException.class)
     ResponseEntity<ProblemDetail> handleInsufficientFunds(InsufficientFundsException ex) {
         var body = problem(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient-funds", "Insufficient funds", ex.getMessage());

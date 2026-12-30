@@ -60,7 +60,9 @@ class LoadStats:
 async def create_accounts(client: httpx.AsyncClient, n: int, opening_balance: int) -> list[int]:
     ids = []
     for i in range(n):
-        r = await client.post("/accounts", json={"ownerClient": f"harness-{i % 5}", "openingBalance": opening_balance})
+        # Owned by the "harness" OAuth2 client, whose token opens them (Step 25),
+        # so every simulated client may send from any of them.
+        r = await client.post("/accounts", json={"openingBalance": opening_balance})
         r.raise_for_status()
         ids.append(r.json()["id"])
     return ids
