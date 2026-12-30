@@ -50,11 +50,13 @@ print(f"ok: {len(services)} services; only caddy publishes ports (80, 443); all 
 PY
 
 # Each secret is required: drop one at a time, compose must refuse.
-while IFS='=' read -r name _; do
+names=()          # (not mapfile: macOS still ships bash 3.2)
+while IFS= read -r name; do names+=("$name"); done < <(cut -d= -f1 "$tmp/env")
+for name in "${names[@]}"; do
   grep -v "^$name=" "$tmp/env" > "$tmp/missing"
   if compose --env-file "$tmp/missing" config > /dev/null 2>&1; then
     echo "FAIL: compose accepted a config without $name" >&2
     exit 1
   fi
-done < "$tmp/env"
-echo "ok: compose refuses to start without any one of the $(wc -l < "$tmp/env" | tr -d ' ') settings"
+done
+echo "ok: compose refuses to start without any one of the ${#names[@]} settings"
