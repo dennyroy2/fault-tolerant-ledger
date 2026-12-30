@@ -122,6 +122,12 @@ us-east-1, on-demand, running all month (730 hours), checked December 2026:
   needs smaller memory limits than `docker-compose.prod.yml` sets, and it
   isn't tested.
 
+**AWS Free plan accounts** (new accounts since mid-2025) allow only Free
+Tier instance types, and t4g.large isn't one. Launch with
+`InstanceType=m7i-flex.large` (x86_64, 2 vCPU, 8 GiB, $0.0958 an hour, about
+$69.90 a month); the usage comes out of the plan's credits. That's how the
+[recorded deployment](EVIDENCE.md) ran.
+
 Prices are from the AWS pricing pages and third-party trackers, so check the
 [AWS Pricing Calculator](https://calculator.aws/) before relying on them.
 
@@ -133,7 +139,7 @@ Prices are from the AWS pricing pages and third-party trackers, so check the
 | In the production config, only Caddy publishes ports, every service restarts, Keycloak gets real secrets, the ledger uses the real limits and the public issuer | [`check-config.sh`](check-config.sh), in CI |
 | Compose refuses to start if any one secret is missing | [`check-config.sh`](check-config.sh), in CI |
 | The whole production config, run locally behind Caddy: the smoke test passes; the dev secret is rejected; the admin console is 404; no internal port is reachable; a crashed ledger restarts by itself; after a full stop, `start.sh` brings it back with the data intact | Step 33, by hand (see the commit message) |
-| Running on EC2: reachable at the public URL, survives a reboot | `smoke-test.sh` against the real URL, before and after `reboot-instances` |
+| Running on EC2: reachable at the public URL, survives a reboot | `smoke-test.sh` against the real URL, before and after `reboot-instances`: [EVIDENCE.md](EVIDENCE.md) (one real deployment, 30 Dec 2026) |
 
 ## Known limitations
 

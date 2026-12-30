@@ -915,6 +915,12 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 - **Hardening:** IMDSv2 only, with a hop limit of 1, so containers can't
   read the instance's credentials. The EBS volume is encrypted. Each
   container has a memory limit.
+- **Deployed once for real** (30 Dec 2026, `deploy/EVIDENCE.md`): first boot in
+  6 minutes, back 55 seconds after a reboot with the data intact, only 80 and
+  443 reachable, a Let's Encrypt certificate, then torn down. It found two
+  problems, both fixed: Free plan accounts refuse t4g instances, so the
+  template also takes x86_64 types; and the public health endpoint showed
+  component details, so production hides them.
 - **Not done (known limitations in the runbook):** high availability,
   backups, Keycloak production mode, a registry instead of building on the
   instance.

@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics); Step 32 done, a [load test that finds the bottleneck](#load-test-and-the-bottleneck). Phase 6 (ship it) started: Step 33, [deployment to AWS](deploy/README.md), is ready to launch.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics); Step 32 done, a [load test that finds the bottleneck](#load-test-and-the-bottleneck). Phase 6 (ship it) started: Step 33 done: [deployment to AWS](deploy/README.md), [deployed once, rebooted and torn down](deploy/EVIDENCE.md), with every check passing.
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -462,7 +462,10 @@ instance (Step 33, [D29](docs/decisions.md)):
 - **Secrets:** from AWS Secrets Manager.
 - **Reboots:** a systemd unit restarts the stack at every boot.
 
-It costs about $55.50 a month on demand. The runbook has every command, a
+It costs about $55.50 a month on demand, so it isn't left running: it was
+[deployed once, checked and torn down](deploy/EVIDENCE.md). First boot took
+6 minutes, the API was back 55 seconds after a reboot with every balance
+intact, and only ports 80 and 443 answered. The runbook has every command, a
 smoke test (`deploy/smoke-test.sh`) and the known limitations. CI checks the
 template and the production config on every push.
 
