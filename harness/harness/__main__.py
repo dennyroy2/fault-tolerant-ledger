@@ -20,6 +20,7 @@ from .kafka_events import read_all_events
 from . import faults
 from .loadgen import LoadConfig, create_accounts, load_acks, run_load, stats_dict
 from . import metrics
+from . import bench, chart, stack
 
 RUNS_DIR = Path(__file__).resolve().parents[1] / "results" / "runs"
 
@@ -157,6 +158,37 @@ def cmd_metrics(args) -> int:
     return 0
 
 
+def cmd_bench(args) -> int:
+    levels = [int(x) for x in args.levels.split(",")]
+    out = Path(__file__).resolve().parents[1] / "results" / args.name / "bench.csv"
+    results = []
+    for name in args.scenario:
+        scenario = bench.SCENARIOS[name]
+        print(f"Scenario {name}: resetting stack, opening {scenario.accounts} accounts "
+              f"(hot share {scenario.hot_share:.0%})")
+        stack.reset()
+        accounts = bench.setup_accounts(scenario.accounts)
+        if args.jit_warmup > 0:
+            # A freshly started JVM is still compiling its hot code; without
+            # this the first level measured would look slow for that reason.
+            print(f"  warming up the ledger: 16 clients for {args.jit_warmup:g}s (not measured)", flush=True)
+            bench.run_level(scenario, accounts, 16, 0, args.jit_warmup, args.processes, args.seed + 1)
+        for c in levels:
+            r = bench.run_level(scenario, accounts, c, args.warmup, args.measure, args.processes, args.seed)
+            print(bench.format_result(r), flush=True)
+            results.append(r)
+            bench.write_csv(out, results)      # after every level, so a crash keeps what was measured
+    print(f"Results: {out}")
+    return 0
+
+
+def cmd_chart(args) -> int:
+    rows = bench.read_csv(args.csv)
+    chart.write(rows, args.out, args.subtitle)
+    print(f"Chart: {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -203,6 +235,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--duration", type=float, default=60, help="seconds to watch")
     p.add_argument("--interval", type=float, default=2, help="seconds between scrapes")
     p.set_defaults(func=cmd_metrics)
+
+    p = sub.add_parser("bench", help="throughput and p50/p99 against concurrency, with bottleneck evidence (Step 32)")
+    p.add_argument("--name", required=True, help="results go to results/<name>/bench.csv")
+    p.add_argument("--scenario", nargs="+", choices=sorted(bench.SCENARIOS), default=["spread", "hot"])
+    p.add_argument("--levels", default="1,2,4,8,16,32,64,128,256", help="comma-separated concurrency levels")
+    p.add_argument("--warmup", type=float, default=3, help="seconds of load before measuring, per level")
+    p.add_argument("--measure", type=float, default=12, help="measured seconds per level")
+    p.add_argument("--processes", type=int, default=8, help="load-generator processes")
+    p.add_argument("--jit-warmup", type=float, default=10,
+                   help="seconds of unmeasured load after each reset, so the JVM is warm")
+    p.add_argument("--seed", type=int, default=32)
+    p.set_defaults(func=cmd_bench)
+
+    p = sub.add_parser("chart", help="SVG chart of a bench CSV: throughput and p99 against concurrency (Step 32)")
+    p.add_argument("csv", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--subtitle", default="")
+    p.set_defaults(func=cmd_chart)
 
     args = parser.parse_args(argv)
     return args.func(args)

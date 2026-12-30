@@ -1,0 +1,5 @@
+scenario,concurrency,throughput_per_s,p50_ms,p99_ms,ok,other,ledger_cpu_pct,postgres_cpu_pct,client_cpu_cores,pool_active,pool_pending,pg_waits
+spread,16,1716.1,8.97,14.87,20593,{},147.62,202.59,1.64,13.92,0.0,"{""Lock:advisory"": 10.04, ""CPU (not waiting)"": 0.62, ""IO:WalSync"": 0.6, ""Lock:transactionid"": 0.4, ""Client:ClientRead"": 0.38, ""LWLock:WALWrite"": 0.12}"
+spread,32,2617.2,16.1,38.17,31406,{},162.84,210.23,2.37,26.04,0.0,"{""Lock:advisory"": 20.57, ""Lock:transactionid"": 1.04, ""IO:WalSync"": 0.63, ""CPU (not waiting)"": 0.55, ""Client:ClientRead"": 0.43, ""LWLock:WALWrite"": 0.18}"
+spread,64,3159.1,9.61,80.22,37909,{},252.47,206.1,2.84,39.56,16.49,"{""Lock:advisory"": 32.11, ""Lock:transactionid"": 2.67, ""CPU (not waiting)"": 0.91, ""IO:WalSync"": 0.62, ""Client:ClientRead"": 0.27, ""LWLock:WALWrite"": 0.27, ""Lock:tuple"": 0.04}"
+spread,128,2667.5,43.66,125.09,32010,{},209.72,215.85,2.4,37.9,80.22,"{""Lock:advisory"": 31.62, ""Lock:transactionid"": 2.35, ""IO:WalSync"": 0.72, ""Client:ClientRead"": 0.6, ""CPU (not waiting)"": 0.47, ""LWLock:WALWrite"": 0.23, ""Lock:tuple"": 0.03}"

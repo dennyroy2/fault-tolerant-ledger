@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 904 340" width="904" height="340" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" role="img" aria-label="Ledger throughput and p99 latency against concurrency">
+<style>.bg{fill:#fcfcfb;} .title{fill:#0b0b0b;font-size:14px;font-weight:600;} .muted{fill:#898781;} .label{fill:#52514e;} .grid{stroke:#e1e0d9;stroke-width:1;} .axis{stroke:#c3c2b7;stroke-width:1;} .line{fill:none;stroke-width:2;stroke-linejoin:round;} .dot{stroke:#fcfcfb;stroke-width:2;} .s-spread{stroke:#2a78d6;} .dot.s-spread{fill:#2a78d6;} .key.s-spread{fill:#2a78d6;}.s-hot{stroke:#eb6834;} .dot.s-hot{fill:#eb6834;} .key.s-hot{fill:#eb6834;}@media (prefers-color-scheme: dark){.bg{fill:#1a1a19;} .title{fill:#f0efec;} .label{fill:#c3c2b7;} .grid{stroke:#2c2c2a;} .axis{stroke:#383835;} .dot{stroke:#1a1a19;} .s-spread{stroke:#3987e5;} .dot.s-spread{fill:#3987e5;} .key.s-spread{fill:#3987e5;}.s-hot{stroke:#d95926;} .dot.s-hot{fill:#d95926;} .key.s-hot{fill:#d95926;}}</style>
+<rect class="bg" width="904" height="340" rx="8"/>
+<text class="title" x="64" y="22">Throughput</text>
+<text class="muted" x="64" y="38">completed payments per second</text>
+<line class="axis" x1="64" x2="344" y1="248.0" y2="248.0"/>
+<text class="muted" x="56" y="252.0" text-anchor="end">0</text>
+<line class="grid" x1="64" x2="344" y1="197.0" y2="197.0"/>
+<text class="muted" x="56" y="201.0" text-anchor="end">1,000</text>
+<line class="grid" x1="64" x2="344" y1="146.0" y2="146.0"/>
+<text class="muted" x="56" y="150.0" text-anchor="end">2,000</text>
+<line class="grid" x1="64" x2="344" y1="95.0" y2="95.0"/>
+<text class="muted" x="56" y="99.0" text-anchor="end">3,000</text>
+<line class="grid" x1="64" x2="344" y1="44.0" y2="44.0"/>
+<text class="muted" x="56" y="48.0" text-anchor="end">4,000</text>
+<text class="muted" x="64.0" y="266" text-anchor="middle">1</text>
+<text class="muted" x="99.0" y="266" text-anchor="middle">2</text>
+<text class="muted" x="134.0" y="266" text-anchor="middle">4</text>
+<text class="muted" x="169.0" y="266" text-anchor="middle">8</text>
+<text class="muted" x="204.0" y="266" text-anchor="middle">16</text>
+<text class="muted" x="239.0" y="266" text-anchor="middle">32</text>
+<text class="muted" x="274.0" y="266" text-anchor="middle">64</text>
+<text class="muted" x="309.0" y="266" text-anchor="middle">128</text>
+<text class="muted" x="344.0" y="266" text-anchor="middle">256</text>
+<text class="muted" x="204.0" y="288" text-anchor="middle">concurrent clients</text>
+<path class="line s-spread" d="M64.0,226.6 L99.0,193.4 L134.0,152.6 L169.0,117.1 L204.0,95.6 L239.0,113.7 L274.0,112.8 L309.0,117.5 L344.0,128.6"/>
+<circle class="dot s-spread" cx="64.0" cy="226.6" r="4"><title>spread (1,000 accounts): 1 clients, 419 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="99.0" cy="193.4" r="4"><title>spread (1,000 accounts): 2 clients, 1,072 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="134.0" cy="152.6" r="4"><title>spread (1,000 accounts): 4 clients, 1,871 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="169.0" cy="117.1" r="4"><title>spread (1,000 accounts): 8 clients, 2,567 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="204.0" cy="95.6" r="4"><title>spread (1,000 accounts): 16 clients, 2,988 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="239.0" cy="113.7" r="4"><title>spread (1,000 accounts): 32 clients, 2,634 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="274.0" cy="112.8" r="4"><title>spread (1,000 accounts): 64 clients, 2,651 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="309.0" cy="117.5" r="4"><title>spread (1,000 accounts): 128 clients, 2,559 completed payments per second</title></circle>
+<circle class="dot s-spread" cx="344.0" cy="128.6" r="4"><title>spread (1,000 accounts): 256 clients, 2,342 completed payments per second</title></circle>
+<text class="label" x="196.0" y="87.6" text-anchor="end">peak 2,988</text>
+<path class="line s-hot" d="M64.0,224.9 L99.0,186.4 L134.0,150.4 L169.0,130.0 L204.0,144.5 L239.0,157.3 L274.0,153.3 L309.0,160.9 L344.0,164.4"/>
+<circle class="dot s-hot" cx="64.0" cy="224.9" r="4"><title>hot account (90% to one): 1 clients, 453 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="99.0" cy="186.4" r="4"><title>hot account (90% to one): 2 clients, 1,207 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="134.0" cy="150.4" r="4"><title>hot account (90% to one): 4 clients, 1,914 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="169.0" cy="130.0" r="4"><title>hot account (90% to one): 8 clients, 2,313 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="204.0" cy="144.5" r="4"><title>hot account (90% to one): 16 clients, 2,030 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="239.0" cy="157.3" r="4"><title>hot account (90% to one): 32 clients, 1,778 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="274.0" cy="153.3" r="4"><title>hot account (90% to one): 64 clients, 1,857 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="309.0" cy="160.9" r="4"><title>hot account (90% to one): 128 clients, 1,708 completed payments per second</title></circle>
+<circle class="dot s-hot" cx="344.0" cy="164.4" r="4"><title>hot account (90% to one): 256 clients, 1,640 completed payments per second</title></circle>
+<text class="label" x="161.0" y="122.0" text-anchor="end">peak 2,313</text>
+<text class="label" x="354" y="132.6">spread 2,342</text>
+<text class="label" x="354" y="168.4">hot 1,640</text>
+<text class="title" x="528" y="22">p99 latency</text>
+<text class="muted" x="528" y="38">milliseconds, client-side</text>
+<line class="axis" x1="528" x2="808" y1="248.0" y2="248.0"/>
+<text class="muted" x="520" y="252.0" text-anchor="end">0</text>
+<line class="grid" x1="528" x2="808" y1="180.0" y2="180.0"/>
+<text class="muted" x="520" y="184.0" text-anchor="end">100</text>
+<line class="grid" x1="528" x2="808" y1="112.0" y2="112.0"/>
+<text class="muted" x="520" y="116.0" text-anchor="end">200</text>
+<line class="grid" x1="528" x2="808" y1="44.0" y2="44.0"/>
+<text class="muted" x="520" y="48.0" text-anchor="end">300</text>
+<text class="muted" x="528.0" y="266" text-anchor="middle">1</text>
+<text class="muted" x="563.0" y="266" text-anchor="middle">2</text>
+<text class="muted" x="598.0" y="266" text-anchor="middle">4</text>
+<text class="muted" x="633.0" y="266" text-anchor="middle">8</text>
+<text class="muted" x="668.0" y="266" text-anchor="middle">16</text>
+<text class="muted" x="703.0" y="266" text-anchor="middle">32</text>
+<text class="muted" x="738.0" y="266" text-anchor="middle">64</text>
+<text class="muted" x="773.0" y="266" text-anchor="middle">128</text>
+<text class="muted" x="808.0" y="266" text-anchor="middle">256</text>
+<text class="muted" x="668.0" y="288" text-anchor="middle">concurrent clients</text>
+<path class="line s-spread" d="M528.0,244.6 L563.0,245.2 L598.0,244.8 L633.0,242.6 L668.0,236.6 L703.0,227.6 L738.0,204.6 L773.0,154.8 L808.0,63.0"/>
+<circle class="dot s-spread" cx="528.0" cy="244.6" r="4"><title>spread (1,000 accounts): 1 clients, 5.07 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="563.0" cy="245.2" r="4"><title>spread (1,000 accounts): 2 clients, 4.07 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="598.0" cy="244.8" r="4"><title>spread (1,000 accounts): 4 clients, 4.74 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="633.0" cy="242.6" r="4"><title>spread (1,000 accounts): 8 clients, 7.91 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="668.0" cy="236.6" r="4"><title>spread (1,000 accounts): 16 clients, 17 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="703.0" cy="227.6" r="4"><title>spread (1,000 accounts): 32 clients, 30 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="738.0" cy="204.6" r="4"><title>spread (1,000 accounts): 64 clients, 64 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="773.0" cy="154.8" r="4"><title>spread (1,000 accounts): 128 clients, 137 milliseconds, client-side</title></circle>
+<circle class="dot s-spread" cx="808.0" cy="63.0" r="4"><title>spread (1,000 accounts): 256 clients, 272 milliseconds, client-side</title></circle>
+<path class="line s-hot" d="M528.0,245.5 L563.0,245.7 L598.0,244.2 L633.0,233.0 L668.0,210.8 L703.0,207.5 L738.0,192.0 L773.0,136.7 L808.0,67.8"/>
+<circle class="dot s-hot" cx="528.0" cy="245.5" r="4"><title>hot account (90% to one): 1 clients, 3.65 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="563.0" cy="245.7" r="4"><title>hot account (90% to one): 2 clients, 3.38 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="598.0" cy="244.2" r="4"><title>hot account (90% to one): 4 clients, 5.63 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="633.0" cy="233.0" r="4"><title>hot account (90% to one): 8 clients, 22 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="668.0" cy="210.8" r="4"><title>hot account (90% to one): 16 clients, 55 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="703.0" cy="207.5" r="4"><title>hot account (90% to one): 32 clients, 60 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="738.0" cy="192.0" r="4"><title>hot account (90% to one): 64 clients, 82 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="773.0" cy="136.7" r="4"><title>hot account (90% to one): 128 clients, 164 milliseconds, client-side</title></circle>
+<circle class="dot s-hot" cx="808.0" cy="67.8" r="4"><title>hot account (90% to one): 256 clients, 265 milliseconds, client-side</title></circle>
+<text class="label" x="818" y="67.0">spread 272</text>
+<text class="label" x="818" y="83.0">hot 265</text>
+<rect class="key s-spread" x="64" y="311" width="10" height="10" rx="2"/>
+<text class="label" x="80" y="320">spread (1,000 accounts)</text>
+<rect class="key s-hot" x="269.6" y="311" width="10" height="10" rx="2"/>
+<text class="label" x="285.6" y="320">hot account (90% to one)</text>
+<text class="muted" x="888" y="320" text-anchor="end">Docker Desktop, 10 cores · 12 s per level · pool 10</text>
+</svg>

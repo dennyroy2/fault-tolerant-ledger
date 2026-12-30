@@ -102,6 +102,9 @@ services:
       # real ones, e.g. LEDGER_LIMITS_PAYMENTS_PER_MINUTE=30.
       LEDGER_LIMITS_DAILY_SEND_CENTS: ${LEDGER_LIMITS_DAILY_SEND_CENTS:-100000000000}
       LEDGER_LIMITS_PAYMENTS_PER_MINUTE: ${LEDGER_LIMITS_PAYMENTS_PER_MINUTE:-1000000}
+      # Step 32: the database connection pool (Hikari's default, 10). Settable
+      # so the load test can show that a bigger pool doesn't raise the ceiling.
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${LEDGER_DB_POOL_SIZE:-10}
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }

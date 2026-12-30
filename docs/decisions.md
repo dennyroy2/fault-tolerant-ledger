@@ -828,6 +828,50 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D28. Load test: closed loop, evidence sampled per level; the ceiling is the audit chain lock
+
+- **Status:** Decided (Phase 5, Step 32). Finding recorded, nothing changed.
+- **Method:** `python -m harness bench` runs closed-loop clients (each sends
+  its next payment when the last returns), spread over 8 processes so the
+  generator isn't the limit; its CPU is recorded to prove that (never above
+  3.6 cores for 8 processes). Concurrency doubles 1 → 256. Each level gets a 3 s
+  warm-up and 12 s of measurement; each scenario starts on a reset stack and
+  10 s of unmeasured load, because a just-started JVM measures slow (found
+  when 1 client first showed less than half of 2 clients' rate). Latency is
+  client-side, every 201 in the window; p99 is nearest-rank. Velocity and
+  daily limits are the Compose stack's raised ones (D26).
+- **Evidence per level,** in the CSV: `pg_stat_activity` wait events of active
+  sessions sampled every 0.25 s (mean sessions per event), the Hikari pool
+  (active and pending, from the Step 31 metrics), and `docker stats` CPU of
+  the ledger and PostgreSQL.
+- **Finding:** ceiling about 3,000 payments/s (spread) and 2,300/s (hot
+  account). The limit is the D23 audit chain's `pg_advisory_xact_lock`. It
+  serializes the last insert and the commit of every payment; it is the top
+  wait from 16 clients on; neither CPU nor the pool is the limit (40
+  connections: no gain, worse at 16 clients); removing the append
+  (measurement-only patch, in the results folder) raises the ceiling 32%
+  and moves the top wait to `LWLock:WALWrite`. For the hot account, the
+  receiver's row lock (D15), held through that same serialized tail,
+  dominates.
+- **Not changed now.** 3,000/s is far above this project's needs, and the
+  lock is what makes the chain a single, verifiable order (D23). Options if
+  it ever matters, in order of cost:
+  - one chain entry per *batch* of payments (a background appender reading
+    committed payments, like the outbox relay), which takes the lock off
+    the payment path, but an entry then lags its payment;
+  - several chains (by account or by shard), each with its own lock, which
+    means verifying several chains;
+  - for hot accounts, credit through sub-accounts or a pending-credits table
+    merged in batches, so receivers stop sharing one row lock.
+- **Rejected:**
+  - *Open-loop load (fixed arrival rate).* Better for latency under a given
+    rate, but finding the ceiling is the question here, and a closed loop
+    saturates it directly.
+  - *A bigger default pool.* Measured: it doesn't raise the ceiling and can
+    lower it.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

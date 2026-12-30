@@ -1,0 +1,15 @@
+diff --git a/ledger-service/src/main/java/com/dennyroy/ledger_service/payment/PaymentService.java b/ledger-service/src/main/java/com/dennyroy/ledger_service/payment/PaymentService.java
+index 7e47618..6604dc7 100644
+--- a/ledger-service/src/main/java/com/dennyroy/ledger_service/payment/PaymentService.java
++++ b/ledger-service/src/main/java/com/dennyroy/ledger_service/payment/PaymentService.java
+@@ -166,8 +166,8 @@ public class PaymentService {
+         // Step 27: the audit entry, last, because it takes the chain lock and
+         // holds it until commit. Replays and refusals record nothing: they
+         // change nothing.
+-        audit.append(clientId, AuditLog.PAYMENT_COMPLETED, "payment:" + payment.id(),
+-                "requestId=" + request.requestId() + " from=" + fromId + " to=" + toId + " amount=" + amount);
++        // EXPERIMENT ONLY (Step 32, never committed): no audit entry, to measure
++        // what the audit chain's global lock costs.
+         return Outcome.paid(payment, false);
+     }
+ 

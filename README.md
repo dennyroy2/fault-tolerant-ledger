@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics); Step 32 done, a [load test that finds the bottleneck](#load-test-and-the-bottleneck).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -395,6 +395,62 @@ TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=monitoring \
   localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
 curl -s localhost:8080/actuator/prometheus -H "Authorization: Bearer $TOKEN" | grep '^ledger_'
 cd harness && .venv/bin/python -m harness metrics --duration 60
+```
+
+## Load test and the bottleneck
+
+Throughput and p99 latency as concurrency doubles from 1 to 256 closed-loop
+clients (Step 32, [D28](docs/decisions.md)). Each level is a 3 s warm-up and
+12 s of measurement, after 10 s of unmeasured load that warms up the JVM.
+Two scenarios: **spread**, payments between random pairs of 1,000 accounts;
+and **hot account**, where 90% of payments go to one account.
+
+![Throughput and p99 latency against concurrency](docs/load-test.svg)
+
+**The ceiling is about 3,000 payments/s** (2,988/s at 16 clients) for spread
+and **about 2,300/s** (2,313/s at 8 clients) for the hot account, on Docker
+Desktop with 10 cores. More clients past that point add no throughput (it
+drifts down to about 2,340/s and 1,640/s) and only add queueing: p99 goes
+from 17 ms at 16 clients to 272 ms at 256.
+
+**What limits it: the audit chain's global lock.** Every payment's last step
+appends to the hash chain (D23) under one `pg_advisory_xact_lock`, held until
+commit. The audit insert and the commit's write-ahead-log flush therefore
+happen one payment at a time, about 0.33 ms each, which is about 3,000 a
+second.
+- **Lock waits:** from 16 clients on, `Lock:advisory` is the top wait in
+  `pg_stat_activity`: 5–6 of the ~10 busy connections at every level.
+- **Not CPU:** with the audit chain on, neither service uses more than 2.5
+  of the 10 cores in any run (ledger ≤ 252%, PostgreSQL ≤ 216%).
+- **Not the load generator:** it never uses more than 3.6 cores for its 8
+  processes.
+- **Not the connection pool:** with 40 connections instead of 10 the best is
+  3,159/s, no higher. The extra connections queue on the same lock (32 of
+  40 waiting on it), and at 16 clients a bigger pool is actually slower
+  (1,716/s), because more sessions fight over the one lock.
+- **The cause, by removing it:** with the audit append taken out (a
+  measurement-only [patch](harness/results/step32-bench/experiment-no-audit.patch),
+  never committed), the advisory waits disappear and the ceiling rises 32%
+  to 3,930/s. The top wait then becomes `LWLock:WALWrite`: the write-ahead-log
+  flush itself, the next limit.
+
+**The hot account has a lower ceiling** for a different lock. Every payment
+locks its receiver's row (D15) and holds the lock until commit, including
+the wait for the audit lock. So hot-account payments queue on that one row:
+`Lock:tuple` and `Lock:transactionid` account for about 8 of the 10 busy
+connections, and CPU falls to about one core each.
+
+Raw data, one row per level with all the evidence columns:
+[`step32-bench/bench.csv`](harness/results/step32-bench/bench.csv),
+[`step32-pool40/bench.csv`](harness/results/step32-pool40/bench.csv),
+[`step32-no-audit/bench.csv`](harness/results/step32-no-audit/bench.csv).
+Rerun it with:
+
+```bash
+cd harness
+.venv/bin/python -m harness bench --name my-bench               # both scenarios, 1..256 clients (~13 min)
+LEDGER_DB_POOL_SIZE=40 .venv/bin/python -m harness bench --name my-pool40 --scenario spread --levels 16,32,64,128
+.venv/bin/python -m harness chart results/my-bench/bench.csv --out my-bench.svg
 ```
 
 ## Running it
