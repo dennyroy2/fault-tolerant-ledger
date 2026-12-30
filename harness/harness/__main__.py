@@ -19,6 +19,7 @@ from .checker import check
 from .kafka_events import read_all_events
 from . import faults
 from .loadgen import LoadConfig, create_accounts, load_acks, run_load, stats_dict
+from . import metrics
 
 RUNS_DIR = Path(__file__).resolve().parents[1] / "results" / "runs"
 
@@ -150,6 +151,12 @@ def cmd_verdict(args) -> int:
     return 0
 
 
+def cmd_metrics(args) -> int:
+    print(f"Ledger metrics every {args.interval:g}s for {args.duration:g}s (from /actuator/prometheus)")
+    metrics.watch(args.duration, args.interval)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -191,6 +198,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("verdict", help="one GitHub Actions annotation per campaign CSV (Step 23)")
     p.add_argument("csv", type=Path, nargs="+")
     p.set_defaults(func=cmd_verdict)
+
+    p = sub.add_parser("metrics", help="print live payments/s, rejections, p50/p99 and outbox backlog (Step 31)")
+    p.add_argument("--duration", type=float, default=60, help="seconds to watch")
+    p.add_argument("--interval", type=float, default=2, help="seconds between scrapes")
+    p.set_defaults(func=cmd_metrics)
 
     args = parser.parse_args(argv)
     return args.func(args)

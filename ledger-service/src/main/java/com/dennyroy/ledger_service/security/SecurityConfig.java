@@ -22,6 +22,7 @@ import jakarta.servlet.DispatcherType;
  *   GET  /audit/verification  audit:read (Step 27)
  *   POST /reconciliation/runs, GET /reconciliation/runs/latest  audit:read (Step 29)
  *   /actuator/health      public (Docker and the harness poll it)
+ *   GET /actuator/metrics/**, /actuator/prometheus  metrics:read (Step 31)
  *   anything else         denied
  * </pre>
  *
@@ -36,6 +37,7 @@ public class SecurityConfig {
     public static final String ACCOUNTS_WRITE = "SCOPE_accounts:write";
     public static final String ACCOUNTS_READ = "SCOPE_accounts:read";
     public static final String AUDIT_READ = "SCOPE_audit:read";
+    public static final String METRICS_READ = "SCOPE_metrics:read";
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, ProblemSecurityHandlers problems) throws Exception {
@@ -45,6 +47,8 @@ public class SecurityConfig {
                         // not be turned into 401s themselves.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**",
+                                "/actuator/prometheus").hasAuthority(METRICS_READ)
                         .requestMatchers(HttpMethod.POST, "/payments").hasAuthority(PAYMENTS_WRITE)
                         .requestMatchers(HttpMethod.POST, "/accounts").hasAuthority(ACCOUNTS_WRITE)
                         .requestMatchers(HttpMethod.GET, "/accounts/*").hasAuthority(ACCOUNTS_READ)

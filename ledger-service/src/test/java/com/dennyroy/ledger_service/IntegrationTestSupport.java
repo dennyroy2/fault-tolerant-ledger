@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -31,7 +32,13 @@ import com.dennyroy.ledger_service.security.TestTokens;
  *
  * Step 26: the encryption key is 32 random bytes generated when the tests
  * start, so no key is ever written into the repo, not even a test one.
+ *
+ * Step 31: {@code @AutoConfigureMetrics} turns metrics export back on
+ * (Spring Boot tests leave it off by default), so /actuator/prometheus
+ * exists as it does in the real service. It's here, not on the metrics
+ * tests alone, so every test still shares one context.
  */
+@AutoConfigureMetrics
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class})
 public abstract class IntegrationTestSupport {

@@ -79,4 +79,18 @@ management:
   endpoint:
     health:
       show-details: always
+  endpoints:
+    web:
+      exposure:
+        # Step 31: health stays public; metrics and prometheus need the
+        # metrics:read scope (SecurityConfig).
+        include: health,metrics,prometheus
+  metrics:
+    tags:
+      application: ledger-service
+    distribution:
+      # Spring's own HTTP timer: buckets for Prometheus to compute any
+      # percentile (histogram_quantile) across instances.
+      percentiles-histogram:
+        http.server.requests: true
 

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.dennyroy.ledger_service.metrics.PaymentMetrics;
 import com.dennyroy.ledger_service.security.CallerIdentity;
 
 import jakarta.validation.Valid;
@@ -22,9 +23,11 @@ public class PaymentController {
     public static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
     private final PaymentService service;
+    private final PaymentMetrics metrics;
 
-    public PaymentController(PaymentService service) {
+    public PaymentController(PaymentService service, PaymentMetrics metrics) {
         this.service = service;
+        this.metrics = metrics;
     }
 
     /**
@@ -37,7 +40,17 @@ public class PaymentController {
     ResponseEntity<Payment> create(
             @AuthenticationPrincipal Jwt token,
             @Valid @RequestBody CreatePaymentRequest request) {
-        PaymentResult result = service.pay(CallerIdentity.clientId(token), request);
+        // Step 31: every request that reaches the payment logic is timed and
+        // counted by outcome, including refusals (thrown) and failures.
+        var sample = metrics.start();
+        PaymentResult result;
+        try {
+            result = service.pay(CallerIdentity.clientId(token), request);
+        } catch (RuntimeException e) {
+            metrics.ended(sample, e);
+            throw e;
+        }
+        metrics.completed(sample, result.replayed());
         Payment payment = result.payment();
         var response = ResponseEntity.created(URI.create("/payments/" + payment.id()));
         if (result.replayed()) {

@@ -779,6 +779,55 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D27. Metrics: Micrometer meters behind a metrics:read scope, backlog read from the database
+
+- **Status:** Decided (Phase 5, Step 31).
+- **Decision:** Micrometer meters, exported in Prometheus format at
+  `/actuator/prometheus` and as JSON at `/actuator/metrics`; both need the
+  new `metrics:read` scope (a `monitoring` client has only that; the
+  harness has it too). `/actuator/health` stays public, and no other
+  actuator endpoint is exposed.
+- **Payments:** one counter, `ledger.payments`, tagged `outcome`
+  (`completed`, `replayed`, `rejected`, `failed`) and `reason`. Counted in
+  the controller around the payment logic, so a refusal is counted by its
+  exception type, the same thing that picks the HTTP status. Every
+  combination is registered at start-up at 0, so a rate over a reason that
+  hasn't happened yet is 0, not "no data". Requests refused before the
+  payment logic (401, bad JSON, validation) are left to Spring's
+  `http.server.requests`, which has them by status.
+- **Latency:** `ledger.payment.latency` publishes p50/p95/p99 computed in
+  the service over about the last 30 s (3 rotating buffers, 10 s each).
+  That answers "what's p99 right now" from the endpoint alone, which is
+  what the harness reads during a load run. Those values can't be averaged
+  across instances, so `http.server.requests` also gets histogram buckets
+  for Prometheus's `histogram_quantile`. One timer can't do both: given
+  buckets, Micrometer's Prometheus registry writes a histogram and drops
+  the in-service percentiles (found while testing).
+- **Outbox backlog:** two gauges read from the database when scraped,
+  `ledger.outbox.backlog` (unpublished rows) and `ledger.outbox.oldest.age`
+  (seconds the oldest has waited), using the partial index on unpublished
+  rows (V5). The database is the truth: a counter kept in memory would
+  reset on every restart, and the harness restarts the ledger constantly.
+  The age matters as much as the size: a burst makes a large but young
+  backlog, a stuck relay makes an old one. If the database is unreachable
+  the gauges report NaN (a gap), not 0.
+- **Also:** `ledger.outbox.published` and `ledger.outbox.relay.failures`
+  counters, and `ledger.reconciliation.mismatches`, the latest run's count
+  (NaN until the first run): the metric to alert on for D25.
+- **Every series carries `application=ledger-service`**, so the ledger's
+  series are distinct from other services' in a shared Prometheus.
+- **Rejected:**
+  - *Public metrics.* They describe traffic and failures, which is
+    information for an attacker. Prometheus can authenticate with OAuth2
+    client credentials, so requiring a token costs nothing.
+  - *A separate management port instead of a scope.* Also reasonable, but
+    it moves the protection to network setup, which differs per
+    deployment; a scope works the same everywhere.
+  - *Counting the backlog in memory (incremented on enqueue, decremented on
+    publish).* Wrong after any restart, and wrong across instances.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

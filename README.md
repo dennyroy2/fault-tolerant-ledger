@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -349,6 +349,53 @@ The Docker Compose stack raises both limits, because the crash harness sends
 hundreds of payments a minute from each account. Run it with
 `LEDGER_LIMITS_PAYMENTS_PER_MINUTE=30 LEDGER_LIMITS_DAILY_SEND_CENTS=1000000`
 to get the real ones.
+
+## Metrics
+
+The ledger publishes its metrics at `/actuator/prometheus` (Prometheus text
+format) and `/actuator/metrics` (JSON), for any client with the
+`metrics:read` scope, such as the `monitoring` client (Step 31,
+[D27](docs/decisions.md)). `/actuator/health` stays public.
+
+| Metric | What it is |
+|---|---|
+| `ledger_payments_total{outcome, reason}` | payment requests: `completed`, `replayed`, `rejected` (reason: `insufficient_funds`, `daily_limit`, `velocity_limit`, `not_account_owner`, `account_not_found`, `idempotency_key_reused`, `invalid_payment`), `failed` |
+| `ledger_payment_latency_seconds{quantile}` | p50, p95 and p99 of the payment logic over about the last 30 s, computed in the service |
+| `http_server_requests_seconds_bucket{uri="/payments"}` | Spring's request timer with histogram buckets, for `histogram_quantile` in Prometheus |
+| `ledger_outbox_backlog_events` | events committed but not yet acknowledged by Kafka |
+| `ledger_outbox_oldest_age_seconds` | how long the oldest of those has waited |
+| `ledger_outbox_published_events_total`, `ledger_outbox_relay_failures_total` | what the relay published, and batches it had to retry |
+| `ledger_reconciliation_mismatches` | mismatches in the latest reconciliation run |
+
+`python -m harness metrics` prints them live, one line every 2 seconds.
+Here it ran next to a 30-second load run, with Kafka paused for 10 seconds
+in the middle. The backlog climbs while payments keep being accepted, then
+drains within one scrape of Kafka coming back:
+
+```
+t=  14.1s  paid/s=  653.0  p50=   1.4ms  p99=   6.5ms  backlog=   45  oldest=  0.1s  rejected: insufficient_funds=20
+t=  16.1s  paid/s=  581.7  p50=   1.4ms  p99=   5.8ms  backlog=  737  oldest=  1.1s  rejected: insufficient_funds=6
+t=  18.2s  paid/s=  712.7  p50=   1.4ms  p99=   5.2ms  backlog= 2170  oldest=  3.1s  rejected: insufficient_funds=7
+t=  20.2s  paid/s=  575.5  p50=   1.5ms  p99=  10.5ms  backlog= 3326  oldest=  5.1s  rejected: insufficient_funds=12
+t=  22.2s  paid/s=  217.8  p50=   1.6ms  p99=  10.0ms  backlog= 3764  oldest=  7.1s  rejected: insufficient_funds=11
+t=  24.2s  paid/s=  235.0  p50=   1.6ms  p99=   8.9ms  backlog= 4236  oldest=  9.1s  rejected: insufficient_funds=8
+t=  26.2s  paid/s=  381.2  p50=   1.6ms  p99=  15.2ms  backlog=    9  oldest=  0.1s  rejected: insufficient_funds=17
+```
+
+| Claim | Proof |
+|---|---|
+| Every outcome is counted with its reason, and every request is timed. | [`everyOutcomeIsCountedWithItsReason`](ledger-service/src/test/java/com/dennyroy/ledger_service/metrics/MetricsTests.java) |
+| p50/p95/p99 can be read straight from the endpoint, with no Prometheus server. | [`latencyPercentilesAreReadableFromThePrometheusEndpoint`](ledger-service/src/test/java/com/dennyroy/ledger_service/metrics/MetricsTests.java) |
+| The backlog gauge counts unpublished events and the age of the oldest. | [`backlogCountsUnpublishedEvents`](ledger-service/src/test/java/com/dennyroy/ledger_service/metrics/OutboxMetricsTests.java) |
+| Metrics need `metrics:read`, and that scope allows nothing else. | [`metricsNeedTheMetricsScopeAndHealthStaysPublic`](ledger-service/src/test/java/com/dennyroy/ledger_service/metrics/MetricsTests.java) |
+
+```bash
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=monitoring \
+  -d client_secret=monitoring-dev-secret \
+  localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
+curl -s localhost:8080/actuator/prometheus -H "Authorization: Bearer $TOKEN" | grep '^ledger_'
+cd harness && .venv/bin/python -m harness metrics --duration 60
+```
 
 ## Running it
 

@@ -12,6 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.dennyroy.ledger_service.metrics.OutboxMetrics;
+
 /**
  * Moves committed outbox rows to Kafka (Step 20, D17).
  *
@@ -41,18 +43,21 @@ public class OutboxRelay {
     private final TransactionTemplate tx;
     private final int batchSize;
     private final long sendTimeoutMs;
+    private final OutboxMetrics metrics;
 
     public OutboxRelay(
             OutboxRepository outbox,
             KafkaTemplate<String, String> kafka,
             TransactionTemplate tx,
             @Value("${ledger.outbox.batch-size:500}") int batchSize,
-            @Value("${ledger.outbox.send-timeout-ms:10000}") long sendTimeoutMs) {
+            @Value("${ledger.outbox.send-timeout-ms:10000}") long sendTimeoutMs,
+            OutboxMetrics metrics) {
         this.outbox = outbox;
         this.kafka = kafka;
         this.tx = tx;
         this.batchSize = batchSize;
         this.sendTimeoutMs = sendTimeoutMs;
+        this.metrics = metrics;
     }
 
     /** Drains the outbox: keeps going while batches come back full. */
@@ -64,6 +69,7 @@ public class OutboxRelay {
             }
         } catch (RuntimeException e) {
             // Rolled back; the rows are still unpublished and the next tick retries.
+            metrics.relayFailed();
             log.warn("Outbox relay failed, will retry: {}", e.toString());
         }
     }
@@ -91,6 +97,9 @@ public class OutboxRelay {
             outbox.markPublished(batch.stream().map(OutboxMessage::id).toList());
             return batch.size();
         });
-        return published == null ? 0 : published;
+        int count = published == null ? 0 : published;
+        // Counted after the commit: these are now marked published.
+        metrics.published(count);
+        return count;
     }
 }

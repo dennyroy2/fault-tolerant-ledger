@@ -40,6 +40,7 @@ public final class TestTokens {
     public static final String ACCOUNTS_READ = "accounts:read";
     public static final String ACCOUNTS_WRITE = "accounts:write";
     public static final String AUDIT_READ = "audit:read";
+    public static final String METRICS_READ = "metrics:read";
 
     /** The key the app trusts in tests. */
     static final KeyPair TRUSTED = newKeyPair();
@@ -54,7 +55,7 @@ public final class TestTokens {
 
     /** A token for {@code clientId} with every scope. */
     public static String forClient(String clientId) {
-        return token(clientId).scopes(PAYMENTS_WRITE, ACCOUNTS_READ, ACCOUNTS_WRITE, AUDIT_READ).encode();
+        return token(clientId).scopes(PAYMENTS_WRITE, ACCOUNTS_READ, ACCOUNTS_WRITE, AUDIT_READ, METRICS_READ).encode();
     }
 
     public static Builder token(String clientId) {
