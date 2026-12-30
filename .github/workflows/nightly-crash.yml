@@ -27,6 +27,7 @@ on:
       - 'ledger-service/src/main/**'
       - 'notification-service/src/main/**'
       - 'docker-compose.yml'
+      - 'keycloak/**'               # the realm: the harness gets its tokens from it (Step 33)
 
 # Step 28: the job only reads the repo (least privilege for GITHUB_TOKEN).
 permissions:

@@ -41,12 +41,14 @@ for var in ("PAYMENT_CLIENT_SECRET", "DASHBOARD_CLIENT_SECRET", "HARNESS_CLIENT_
 ledger = services["ledger-service"]["environment"]
 if ledger.get("LEDGER_LIMITS_PAYMENTS_PER_MINUTE") != "30" or ledger.get("LEDGER_LIMITS_DAILY_SEND_CENTS") != "1000000":
     problems.append("ledger is not using the real sending limits (D26)")
+if ledger.get("MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS") != "never" or ledger.get("MANAGEMENT_ENDPOINT_HEALTH_SHOW_COMPONENTS") != "never":
+    problems.append("the public health endpoint shows component details")
 if ledger.get("SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI") != "https://ledger.example/realms/ledger":
     problems.append("ledger issuer is not the public URL")
 if problems:
     sys.exit("production config: " + "; ".join(problems))
 print(f"ok: {len(services)} services; only caddy publishes ports (80, 443); all restart; "
-      "real client secrets and limits")
+      "real client secrets and limits; health shows no details")
 PY
 
 # Each secret is required: drop one at a time, compose must refuse.

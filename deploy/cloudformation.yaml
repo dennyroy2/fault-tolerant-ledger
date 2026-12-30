@@ -12,8 +12,11 @@ Parameters:
   InstanceType:
     Type: String
     Default: t4g.large
-    AllowedValues: [t4g.medium, t4g.large, t4g.xlarge]
-    Description: Graviton (arm64). t4g.large (2 vCPU, 8 GiB) fits the stack's ~5.5 GiB of memory limits.
+    AllowedValues: [t4g.medium, t4g.large, t4g.xlarge, m7i-flex.large, t3.large]
+    Description: >-
+      t4g.large (Graviton arm64, 2 vCPU, 8 GiB) fits the stack's ~5.5 GiB of
+      memory limits. On an AWS Free plan account, which only allows Free Tier
+      instance types, use m7i-flex.large (x86_64, 2 vCPU, 8 GiB).
   PublicHost:
     Type: String
     Default: ""
@@ -29,6 +32,15 @@ Parameters:
     Type: Number
     Default: 30
     MinValue: 20
+
+# The CPU architecture of each instance type picks the matching AMI.
+Mappings:
+  Arch:
+    t4g.medium: { Ami: arm64 }
+    t4g.large: { Ami: arm64 }
+    t4g.xlarge: { Ami: arm64 }
+    m7i-flex.large: { Ami: x86_64 }
+    t3.large: { Ami: x86_64 }
 
 Conditions:
   HasPublicHost: !Not [!Equals [!Ref PublicHost, ""]]
@@ -87,7 +99,9 @@ Resources:
   Instance:
     Type: AWS::EC2::Instance
     Properties:
-      ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64}}"
+      ImageId: !Sub
+        - "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${Ami}}}"
+        - Ami: !FindInMap [Arch, !Ref InstanceType, Ami]
       InstanceType: !Ref InstanceType
       IamInstanceProfile: !Ref InstanceProfile
       SecurityGroupIds: [!GetAtt SecurityGroup.GroupId]
@@ -112,15 +126,19 @@ Resources:
             dnf install -y docker git
             systemctl enable --now docker
 
-            # Docker Compose and Buildx plugins (not packaged for Amazon Linux).
+            # Docker Compose and Buildx plugins (not packaged for Amazon Linux),
+            # for this machine's CPU: compose names it aarch64/x86_64, buildx
+            # arm64/amd64.
             plugins=/usr/libexec/docker/cli-plugins
             mkdir -p "$plugins"
+            machine=$(uname -m)
+            case "$machine" in aarch64) goarch=arm64 ;; x86_64) goarch=amd64 ;; *) exit 1 ;; esac
             curl -fsSL -o "$plugins/docker-compose" \
-              https://github.com/docker/compose/releases/latest/download/docker-compose-linux-aarch64
+              "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$machine"
             buildx=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest \
               | python3 -c 'import sys,json;print(json.load(sys.stdin)["tag_name"])')
             curl -fsSL -o "$plugins/docker-buildx" \
-              "https://github.com/docker/buildx/releases/download/$buildx/buildx-$buildx.linux-arm64"
+              "https://github.com/docker/buildx/releases/download/$buildx/buildx-$buildx.linux-$goarch"
             chmod +x "$plugins/docker-compose" "$plugins/docker-buildx"
             docker compose version
             docker buildx version

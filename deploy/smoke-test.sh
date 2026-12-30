@@ -18,7 +18,9 @@ token() {
 }
 
 [ "$(code "$url/actuator/health")" = 200 ] || fail "health"
-ok "GET /actuator/health is 200"
+health=$(curl -s "$url/actuator/health")
+[ "$health" = '{"status":"UP"}' ] || fail "health shows more than UP/DOWN: $health"
+ok "GET /actuator/health is 200 and shows no component details"
 [ "$(code "$url/payments" -X POST)" = 401 ] || fail "no token should be 401"
 ok "POST /payments without a token is 401"
 [ "$(code -d grant_type=client_credentials -d client_id=harness -d client_secret=harness-dev-secret \
