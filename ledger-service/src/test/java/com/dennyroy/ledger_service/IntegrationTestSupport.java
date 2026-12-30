@@ -42,6 +42,9 @@ public abstract class IntegrationTestSupport {
     /** This test run's AES-256 key, base64 (D22). Different every run. */
     protected static final String TEST_ENCRYPTION_KEY = randomKey();
 
+    /** This test run's audit-chain HMAC key (D23). Different every run. */
+    protected static final String TEST_AUDIT_KEY = randomKey();
+
     private static String randomKey() {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
@@ -51,6 +54,7 @@ public abstract class IntegrationTestSupport {
     @DynamicPropertySource
     static void encryptionKey(DynamicPropertyRegistry registry) {
         registry.add("ledger.encryption.key", () -> TEST_ENCRYPTION_KEY);
+        registry.add("ledger.audit.key", () -> TEST_AUDIT_KEY);
     }
 
     @LocalServerPort

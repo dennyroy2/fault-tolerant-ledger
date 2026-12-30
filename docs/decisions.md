@@ -518,6 +518,79 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D23. Audit log: an HMAC-SHA256 hash chain, appended in the change's own transaction
+
+- **Status:** Decided (Phase 4, Step 27).
+- **Decision:** a new table `audit_log` (V7). Each row has `seq`,
+  `occurred_at`, `actor` (the token's client, D20), `action`, `subject` and
+  `details`, plus `prev_hash` (the previous row's `hash`, or 32 zero bytes for
+  seq 1) and its own `hash`. The hash is an **HMAC-SHA256** over a
+  length-prefixed encoding of all of those fields and `prev_hash`. The
+  verifier (`GET /audit/verification`, scope `audit:read`) walks the chain
+  from seq 1 and reports every entry where it breaks:
+  - `SEQUENCE_GAP`: seq doesn't follow on, so entries were removed;
+  - `PREVIOUS_ENTRY_MISMATCH`: `prev_hash` isn't the previous entry's hash;
+  - `CONTENT_CHANGED`: the fields don't produce the stored hash, so this
+    entry was edited.
+
+  An entry edited in place is reported at exactly that entry.
+- **What's recorded:** `ACCOUNT_OPENED` (opening balance, and whether there
+  is an account number, never the number itself, D22) and
+  `PAYMENT_COMPLETED` (request id, from, to, amount). Replays, refusals,
+  403s and 404s change nothing, so they record nothing.
+- **Same transaction as the change.** The entry is the change's last write
+  and commits or rolls back with it. There's no change without an entry, and
+  no entry for a change that didn't happen, through any crash. After every
+  crash run the harness checks that the chain is intact and that
+  entries = accounts + payments.
+- **One chain, no forks.** Appends take a transaction-level advisory lock
+  (`pg_advisory_xact_lock`) held until commit, read the head, and insert
+  `seq = head + 1`. The next appender gets the lock only after the previous
+  one committed, so it always sees the real head.
+  - Because the entry is the last write, the lock is held only for the
+    insert and the commit.
+  - The lock is always taken after the account row locks (D15), never
+    before, so it can't form a deadlock cycle with them.
+  - It does serialize commits. Measured with the harness (seed 9, 50
+    clients, with kills) it made no visible difference: 2,250 requests
+    against 1,936 before. It would become the ceiling at a few thousand
+    payments per second.
+- **Keyed (HMAC), not a plain SHA-256.** With a plain hash, anyone who can
+  write to the database can edit an entry and recompute every hash after
+  it, and the chain looks perfect. The HMAC key (`LEDGER_AUDIT_KEY`, handled
+  like the encryption key in D22: environment only, refuses to start
+  without it, a random one per test run, a throwaway one per nightly run)
+  never reaches the database. A separate key from the encryption key, so
+  each one can be rotated or revealed (e.g. to an auditor who only
+  verifies) on its own.
+- **Append-only in the database too.** A trigger rejects `UPDATE`, `DELETE`
+  and `TRUNCATE` on `audit_log`. The table owner can switch the trigger off,
+  and the tests do exactly that to tamper, which is the case the hash chain
+  is for. The harness switches it off to reset between runs.
+- **`details` is TEXT, not JSONB:** JSONB rewrites its input (key order,
+  whitespace), and the hash covers exact bytes. Timestamps are hashed at
+  microsecond precision, PostgreSQL's, so a row read back hashes the same.
+- **Accepted limits:**
+  - *Cutting off the newest entries.* Deleting the last N entries leaves a
+    shorter chain that still verifies. The verifier returns `headSeq` and
+    `headHash`; recording those somewhere the database admin can't write (a
+    log service, a daily email, a public commit) turns that into a
+    detectable break. Not built yet.
+  - *Someone with the HMAC key* (i.e. the ledger's environment) can rewrite
+    the chain. A real deployment would keep the key in a KMS or HSM and sign
+    the head regularly.
+  - The verifier walks the whole chain each time (in pages of 1,000). Fine
+    at this size; a large log would verify from the last checkpointed head.
+- **Rejected:**
+  - *Writing the audit log asynchronously (e.g. from the outbox).* That
+    avoids the lock, but leaves a window where a change exists without an
+    entry, and needs a second mechanism to fill it.
+  - *A plain SHA-256 chain*, as discussed above.
+  - *Using the identity column as seq.* Identity values have gaps on
+    rollback, and a gap then can't be told apart from a deletion.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

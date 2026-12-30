@@ -7,9 +7,10 @@
 |---|---|---|
 | `payment-client` | `payments:write`, `accounts:read` | a service that makes payments |
 | `dashboard` | `accounts:read` | a read-only dashboard (of its own accounts: Step 25, D21) |
-| `harness` | `payments:write`, `accounts:read`, `accounts:write` | the crash harness |
+| `harness` | `payments:write`, `accounts:read`, `accounts:write`, `audit:read` | the crash harness |
+| `auditor` | `audit:read` | someone who may only verify the audit chain (Step 27) |
 
-All three use the **client-credentials** flow only: no users, no browser
+All four use the **client-credentials** flow only: no users, no browser
 login. Every token carries the audience `ledger-service`, which the ledger
 requires. Tokens live 5 minutes.
 

@@ -42,6 +42,11 @@ ledger:
     # default, and the service won't start without it. Generate one with
     #   openssl rand -base64 32
     key: ${LEDGER_ENCRYPTION_KEY:}
+  audit:
+    # Step 27: HMAC-SHA256 key for the audit chain (D23), base64 of 32
+    # random bytes, from the environment only, like the encryption key.
+    # Losing it means the existing chain can no longer be verified.
+    key: ${LEDGER_AUDIT_KEY:}
   outbox:
     poll-interval-ms: 50     # how often the relay looks for unpublished events
     batch-size: 500          # rows per Kafka round trip

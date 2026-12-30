@@ -93,6 +93,8 @@ services:
       # your shell or from ./.env, which is gitignored (see .env.example).
       # No default: without it the ledger refuses to start and says why.
       LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
+      # Step 27: the HMAC key for the audit chain (D23). Same rules.
+      LEDGER_AUDIT_KEY: ${LEDGER_AUDIT_KEY:-}
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }

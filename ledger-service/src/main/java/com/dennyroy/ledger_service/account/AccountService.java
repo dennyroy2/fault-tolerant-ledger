@@ -3,6 +3,7 @@ package com.dennyroy.ledger_service.account;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dennyroy.ledger_service.audit.AuditLog;
 import com.dennyroy.ledger_service.crypto.FieldEncryptor;
 import com.dennyroy.ledger_service.ledger.LedgerEntryRepository;
 import com.dennyroy.ledger_service.web.NotAccountOwnerException;
@@ -16,11 +17,14 @@ public class AccountService {
     private final AccountRepository accounts;
     private final LedgerEntryRepository entries;
     private final FieldEncryptor encryptor;
+    private final AuditLog audit;
 
-    public AccountService(AccountRepository accounts, LedgerEntryRepository entries, FieldEncryptor encryptor) {
+    public AccountService(AccountRepository accounts, LedgerEntryRepository entries, FieldEncryptor encryptor,
+            AuditLog audit) {
         this.accounts = accounts;
         this.entries = entries;
         this.encryptor = encryptor;
+        this.audit = audit;
     }
 
     /**
@@ -36,7 +40,9 @@ public class AccountService {
      * Creates the account, owned by {@code ownerClient}, and its OPENING_BALANCE
      * ledger line in one transaction, so "balance = sum of ledger lines"
      * (invariant 4) holds from creation (D11). The account number, if given,
-     * is encrypted before it's written (Step 26).
+     * is encrypted before it's written (Step 26). The audit entry (Step 27)
+     * is written last, in the same transaction. It never contains the
+     * account number, only whether there is one.
      */
     @Transactional
     public long create(String ownerClient, CreateAccountRequest request) {
@@ -47,6 +53,8 @@ public class AccountService {
         if (request.openingBalance() > 0) {
             entries.insertOpeningBalance(id, request.openingBalance());
         }
+        audit.append(ownerClient, AuditLog.ACCOUNT_OPENED, "account:" + id,
+                "openingBalance=" + request.openingBalance() + " accountNumber=" + (request.accountNumber() != null));
         return id;
     }
 

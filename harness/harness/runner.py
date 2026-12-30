@@ -64,6 +64,32 @@ def wait_for_outbox(timeout_s: float = 120) -> bool:
     return False
 
 
+def check_audit_chain(metrics: dict) -> list[str]:
+    """Step 27: after the kills, the audit chain must be intact and hold one
+    entry per account opened and per payment made (each is written in the
+    same transaction as its change). Adds metrics; returns notes on failure.
+    """
+    try:
+        with httpx.Client(base_url=config.LEDGER_URL, auth=ClientCredentials(), timeout=60) as c:
+            response = c.get("/audit/verification")
+            response.raise_for_status()
+            v = response.json()
+    except httpx.HTTPError as e:
+        metrics["audit_chain_intact"] = None
+        return [f"audit chain not verified: {e}"]
+    with psycopg.connect(config.PG_DSN) as conn:
+        expected = conn.execute("SELECT (SELECT count(*) FROM accounts) + (SELECT count(*) FROM payments)").fetchone()[0]
+    metrics["audit_chain_intact"] = v["intact"]
+    metrics["audit_entries"] = v["entriesChecked"]
+    metrics["audit_missing_entries"] = expected - v["entriesChecked"]
+    notes = []
+    if not v["intact"]:
+        notes.append(f"AUDIT CHAIN BROKEN at {[(b['seq'], b['problem']) for b in v['breaks']]}")
+    if v["entriesChecked"] != expected:
+        notes.append(f"AUDIT ENTRIES {v['entriesChecked']} != accounts + payments {expected}")
+    return notes
+
+
 def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | None,
              out_dir: Path) -> RunResult:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +122,7 @@ def run_once(seed: int, load_cfg: LoadConfig, fault_cfg: faults.FaultConfig | No
         report = check(conn, events, load_acks(out_dir / "acks.jsonl"))
     if malformed:
         report.metrics["malformed_events"] = malformed
+    notes.extend(check_audit_chain(report.metrics))
 
     result = RunResult(seed, kill_log, stats, report, round(time.monotonic() - started, 1), out_dir, notes)
     (out_dir / "result.json").write_text(json.dumps({

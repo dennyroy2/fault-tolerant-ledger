@@ -78,6 +78,13 @@ def reset() -> None:
             conn.execute("TRUNCATE idempotency_keys, ledger_entries, payments, accounts RESTART IDENTITY CASCADE")
         if conn.execute("SELECT to_regclass('public.outbox')").fetchone()[0]:   # Step 20+
             conn.execute("TRUNCATE outbox RESTART IDENTITY")
+        if conn.execute("SELECT to_regclass('public.audit_log')").fetchone()[0]:   # Step 27+
+            # Append-only: the trigger refuses TRUNCATE, so switch it off for
+            # the reset (as table owner). Each run starts a fresh chain.
+            with conn.transaction():
+                conn.execute("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_truncate")
+                conn.execute("TRUNCATE audit_log")
+                conn.execute("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_truncate")
         if conn.execute("SELECT to_regclass('notification.notifications')").fetchone()[0]:
             conn.execute("TRUNCATE notification.notifications RESTART IDENTITY")
         if conn.execute("SELECT to_regclass('notification.processed_events')").fetchone()[0]:   # Step 21+

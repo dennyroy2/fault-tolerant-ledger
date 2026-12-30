@@ -89,7 +89,7 @@ class FieldEncryptorTests {
     void refusesToStartWithoutAValidKey() {
         assertThatThrownBy(() -> new FieldEncryptor(""))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("No encryption key configured");
+                .hasMessageContaining("No key configured in LEDGER_ENCRYPTION_KEY");
         assertThatThrownBy(() -> new FieldEncryptor(null)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new FieldEncryptor(randomKey(16)))
                 .isInstanceOf(IllegalStateException.class)

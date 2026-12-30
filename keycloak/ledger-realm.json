@@ -29,6 +29,15 @@
         "include.in.token.scope": "true",
         "display.on.consent.screen": "false"
       }
+    },
+    {
+      "name": "audit:read",
+      "description": "Verify the audit chain: GET /audit/verification",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
     }
   ],
   "defaultDefaultClientScopes": [],
@@ -104,7 +113,7 @@
     {
       "clientId": "harness",
       "name": "harness",
-      "description": "The crash harness: opens accounts and makes payments",
+      "description": "The crash harness: opens accounts, makes payments, verifies the audit chain",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -118,7 +127,41 @@
       "defaultClientScopes": [
         "payments:write",
         "accounts:read",
-        "accounts:write"
+        "accounts:write",
+        "audit:read"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "ledger-service audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ledger-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "auditor",
+      "name": "auditor",
+      "description": "An auditor: may only verify the audit chain",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "auditor-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "audit:read"
       ],
       "optionalClientScopes": [],
       "protocolMappers": [

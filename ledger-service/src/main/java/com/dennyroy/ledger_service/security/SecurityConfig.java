@@ -19,6 +19,7 @@ import jakarta.servlet.DispatcherType;
  *   POST /payments        payments:write
  *   POST /accounts        accounts:write
  *   GET  /accounts/{id}   accounts:read
+ *   GET  /audit/verification  audit:read (Step 27)
  *   /actuator/health      public (Docker and the harness poll it)
  *   anything else         denied
  * </pre>
@@ -33,6 +34,7 @@ public class SecurityConfig {
     public static final String PAYMENTS_WRITE = "SCOPE_payments:write";
     public static final String ACCOUNTS_WRITE = "SCOPE_accounts:write";
     public static final String ACCOUNTS_READ = "SCOPE_accounts:read";
+    public static final String AUDIT_READ = "SCOPE_audit:read";
 
     @Bean
     SecurityFilterChain api(HttpSecurity http) throws Exception {
@@ -45,6 +47,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/payments").hasAuthority(PAYMENTS_WRITE)
                         .requestMatchers(HttpMethod.POST, "/accounts").hasAuthority(ACCOUNTS_WRITE)
                         .requestMatchers(HttpMethod.GET, "/accounts/*").hasAuthority(ACCOUNTS_READ)
+                        .requestMatchers(HttpMethod.GET, "/audit/verification").hasAuthority(AUDIT_READ)
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 // Bearer tokens only: no sessions, no cookies, so no CSRF to defend against.

@@ -5,6 +5,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.dennyroy.ledger_service.account.Account;
 import com.dennyroy.ledger_service.account.AccountRepository;
+import com.dennyroy.ledger_service.audit.AuditLog;
 import com.dennyroy.ledger_service.ledger.LedgerEntryRepository;
 import com.dennyroy.ledger_service.payment.IdempotencyKeyRepository.StoredKey;
 import com.dennyroy.ledger_service.web.NotAccountOwnerException;
@@ -20,6 +21,8 @@ import com.dennyroy.ledger_service.web.NotFoundException;
  * transaction, and the outbox relay publishes it.
  * Step 25: only the client that owns the sending account can move money out
  * of it. Anyone may pay into any account.
+ * Step 27: each completed payment appends an entry to the audit chain, as
+ * the transaction's last write.
  */
 @Service
 public class PaymentService {
@@ -30,6 +33,7 @@ public class PaymentService {
     private final IdempotencyKeyRepository keys;
     private final PaymentEvents events;
     private final TransactionTemplate tx;
+    private final AuditLog audit;
 
     public PaymentService(
             AccountRepository accounts,
@@ -37,13 +41,15 @@ public class PaymentService {
             LedgerEntryRepository entries,
             IdempotencyKeyRepository keys,
             PaymentEvents events,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            AuditLog audit) {
         this.accounts = accounts;
         this.payments = payments;
         this.entries = entries;
         this.keys = keys;
         this.events = events;
         this.tx = tx;
+        this.audit = audit;
     }
 
     /**
@@ -136,6 +142,12 @@ public class PaymentService {
         // Step 20: the event goes into the outbox in this same transaction.
         // A replay (above) never gets here, so it never adds a second event.
         events.enqueue(PaymentCompletedEvent.from(payment));
+
+        // Step 27: the audit entry, last, because it takes the chain lock and
+        // holds it until commit. Replays and refusals record nothing: they
+        // change nothing.
+        audit.append(clientId, AuditLog.PAYMENT_COMPLETED, "payment:" + payment.id(),
+                "requestId=" + request.requestId() + " from=" + fromId + " to=" + toId + " amount=" + amount);
         return Outcome.paid(payment, false);
     }
 

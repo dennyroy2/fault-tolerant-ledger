@@ -33,9 +33,9 @@ jobs:
       - name: Build and run tests
         run: ./mvnw -B verify
 
-  # Step 26: the encryption key must never be committed. Fails if anything
-  # tracked sets LEDGER_ENCRYPTION_KEY (or ledger.encryption.key) to a
-  # literal value, or if a .env file is tracked.
+  # Steps 26-27: keys must never be committed. Fails if anything tracked
+  # sets LEDGER_ENCRYPTION_KEY or LEDGER_AUDIT_KEY to a literal value, or if
+  # a .env file is tracked.
   no-committed-key:
     name: no encryption key in the repo
     runs-on: ubuntu-latest

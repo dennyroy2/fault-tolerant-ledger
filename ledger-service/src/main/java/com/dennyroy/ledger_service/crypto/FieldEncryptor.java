@@ -4,7 +4,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
-import java.util.Base64;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -37,14 +36,9 @@ public class FieldEncryptor {
     static final byte KEY_VERSION = 1;
     static final int NONCE_BYTES = 12;
     static final int TAG_BITS = 128;
-    static final int KEY_BYTES = 32;
 
     /** Bytes added to the plaintext's length: version + nonce + tag. */
     public static final int OVERHEAD = 1 + NONCE_BYTES + TAG_BITS / 8;
-
-    private static final String HOW_TO_SET =
-            "Set LEDGER_ENCRYPTION_KEY to 32 random bytes, base64-encoded "
-                    + "(e.g. `openssl rand -base64 32`). See README, \"Running it\".";
 
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
@@ -54,21 +48,7 @@ public class FieldEncryptor {
     }
 
     private static SecretKey parseKey(String base64Key) {
-        if (base64Key == null || base64Key.isBlank()) {
-            throw new IllegalStateException("No encryption key configured. " + HOW_TO_SET);
-        }
-        byte[] raw;
-        try {
-            raw = Base64.getDecoder().decode(base64Key.strip());
-        } catch (IllegalArgumentException e) {
-            // Don't put the value, or the decoder's message about it, in the error.
-            throw new IllegalStateException("LEDGER_ENCRYPTION_KEY is not valid base64. " + HOW_TO_SET);
-        }
-        if (raw.length != KEY_BYTES) {
-            throw new IllegalStateException("LEDGER_ENCRYPTION_KEY must decode to " + KEY_BYTES
-                    + " bytes, not " + raw.length + ". " + HOW_TO_SET);
-        }
-        return new SecretKeySpec(raw, "AES");
+        return new SecretKeySpec(Base64Keys.parse("LEDGER_ENCRYPTION_KEY", base64Key), "AES");
     }
 
     public byte[] encrypt(String plaintext, String context) {

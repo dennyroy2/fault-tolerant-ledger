@@ -106,6 +106,10 @@ def cmd_crash(args) -> int:
     print(f"  load: {result.load.requests} requests, {result.load.acked} acked, {result.load.retries} retries, "
           f"{result.load.gave_up} gave up")
     print(result.report.format(args.max))
+    m = result.report.metrics
+    if m.get("audit_chain_intact") is not None:   # Step 27
+        print(f"  audit chain: {'intact' if m['audit_chain_intact'] else 'BROKEN'}, "
+              f"{m['audit_entries']} entries, {m['audit_missing_entries']} missing")
     for note in result.notes:
         print(f"  NOTE: {note}")
     print(f"  details: {out / 'result.json'}")
