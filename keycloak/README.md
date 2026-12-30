@@ -11,6 +11,13 @@
 | `auditor` | `audit:read` | someone who may only verify the audit chain (Step 27) |
 | `monitoring` | `metrics:read` | a metrics scraper such as Prometheus (Step 31) |
 
+The client secrets in `ledger-realm.json` are placeholders like
+`${HARNESS_CLIENT_SECRET:harness-dev-secret}`: Keycloak fills each from that
+environment variable, and falls back to the `*-dev-secret` value when it's not
+set. Locally nothing is set, so the dev secrets work; in production
+(`deploy/`, Step 33) every one is set from AWS Secrets Manager, and the dev
+secrets are rejected.
+
 All five use the **client-credentials** flow only: no users, no browser
 login. Every token carries the audience `ledger-service`, which the ledger
 requires. Tokens live 5 minutes.

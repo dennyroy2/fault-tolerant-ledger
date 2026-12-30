@@ -872,6 +872,62 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D29. AWS deployment: one EC2 instance, the same Compose stack, Caddy in front, one secret
+
+- **Status:** Decided (Phase 6, Step 33).
+- **Decision:** one Graviton instance (t4g.large, Amazon Linux 2023) runs the
+  same `docker-compose.yml` as local dev, plus `deploy/docker-compose.prod.yml`.
+  It's created by one CloudFormation template (`deploy/cloudformation.yaml`):
+  security group, IAM role, Elastic IP, instance. Runbook and cost:
+  `deploy/README.md`. About $55.50 a month on demand.
+- **Why the same Compose stack:** the crash harness, the nightly CI run and
+  the load test all ran against exactly this stack. A different production
+  topology (RDS, MSK, ECS) would mean running something that was never
+  crash-tested, at several times the cost. The roadmap step also asks for
+  this.
+- **Network:** the security group allows 80 and 443 only; there's no SSH,
+  and shell access is SSM Session Manager. In the override every internal
+  service has `ports: !reset []`, so even with a wrong security group only
+  Caddy listens on the host. That's two independent locks, and CI checks the
+  second one.
+- **Caddy** terminates TLS (Let's Encrypt, renewed automatically) and is the
+  only way in. It passes on Keycloak's token, key-set and discovery
+  endpoints and 404s the rest, so the admin console is never public. The
+  default host name is `<ip-with-dashes>.sslip.io` (a free DNS name that
+  resolves to the embedded IP), so a certificate works with no domain; a
+  real domain is one parameter (`PublicHost`).
+- **Secrets:** one Secrets Manager secret (JSON) holds the two data keys
+  (D22, D23), the database and Keycloak admin passwords, and all five client
+  secrets. It's generated on the operator's machine and piped straight into
+  `create-secret`. The instance role may read that one secret, nothing else.
+  `start.sh` fetches it at every boot into `/run` (memory, root only).
+  `secret-to-env.py` checks every value's shape first, so a bad secret stops
+  the boot with a message naming only the field. Compose's `${X:?}` refuses
+  to start without any of them.
+- **Keycloak client secrets** are `${VAR:dev-default}` placeholders in the
+  one realm file, so local dev keeps working unchanged and production gets
+  real secrets; the committed `*-dev-secret` values are rejected there
+  (tested).
+- **Reboots:** a systemd unit runs `start.sh` at boot, and every container
+  has `restart: unless-stopped`. Tested locally: a ledger whose JVM exits is
+  restarted by Docker, and after stopping everything, `start.sh` brings the
+  stack back with the data intact.
+- **Hardening:** IMDSv2 only, with a hop limit of 1, so containers can't
+  read the instance's credentials. The EBS volume is encrypted. Each
+  container has a memory limit.
+- **Not done (known limitations in the runbook):** high availability,
+  backups, Keycloak production mode, a registry instead of building on the
+  instance.
+- **Rejected:**
+  - *Terraform.* It's equally good, but it's another tool to install, and
+    CloudFormation needs only the AWS CLI.
+  - *Secrets in EC2 user data or SSM parameters as plain strings.* User data
+    is readable by anyone who can describe the instance.
+  - *Opening 8080 and 8180 directly.* That means no TLS, an exposed admin
+    console, and tokens and client secrets in clear text.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

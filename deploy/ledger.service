@@ -1,0 +1,18 @@
+# Step 33: starts the ledger stack at boot (installed to /etc/systemd/system
+# by the instance's user data).
+[Unit]
+Description=Fault-tolerant ledger (Docker Compose stack)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/ledger/deploy.env
+ExecStart=/opt/ledger/deploy/start.sh
+# The first boot builds both images, which takes a few minutes.
+TimeoutStartSec=1200
+
+[Install]
+WantedBy=multi-user.target

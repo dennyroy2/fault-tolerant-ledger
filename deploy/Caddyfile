@@ -1,0 +1,32 @@
+# Step 33: the only thing exposed to the internet (ports 80 and 443).
+#
+# SITE_ADDRESS is a host name (e.g. 3-91-12-7.sslip.io): Caddy gets and renews
+# a Let's Encrypt certificate for it and redirects HTTP to HTTPS. For a local
+# test it can be "http://localhost" (plain HTTP, no certificate).
+{$SITE_ADDRESS} {
+	# Keycloak: only what an API client needs, i.e. getting a token and the
+	# keys and metadata to check one. The admin console, account pages and
+	# everything else Keycloak serves stay unreachable from outside.
+	@keycloak path /realms/ledger/protocol/openid-connect/token /realms/ledger/protocol/openid-connect/certs /realms/ledger/.well-known/openid-configuration
+	handle @keycloak {
+		reverse_proxy keycloak:8080
+	}
+	@keycloak_other path /realms/* /admin /admin/* /resources/* /js/*
+	handle @keycloak_other {
+		respond 404
+	}
+
+	# Everything else is the ledger API, which checks its own tokens.
+	handle {
+		reverse_proxy ledger-service:8080
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+	}
+	log {
+		output stdout
+		format json
+	}
+}

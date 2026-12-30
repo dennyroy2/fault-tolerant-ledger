@@ -1,0 +1,92 @@
+# Step 33: production overrides, applied on top of ../docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml \
+#     --env-file /run/ledger/env --profile apps up -d --build
+#
+# deploy/start.sh does exactly that at boot. Differences from local dev:
+#   * nothing publishes a port except Caddy (80, 443): PostgreSQL, Kafka,
+#     Keycloak and both services are reachable only on the compose network;
+#   * every secret comes from the environment (AWS Secrets Manager, via
+#     start.sh); "${X:?}" makes compose refuse to start if one is missing;
+#   * every container restarts after a crash or a reboot;
+#   * the real sending limits (D26), not the harness's raised ones;
+#   * memory limits, so one container can't starve the others (sized for
+#     an 8 GB t4g.large; about 5.5 GB in total).
+
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    restart: unless-stopped
+    mem_limit: 1g
+
+  kafka:
+    ports: !reset []
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    restart: unless-stopped
+    mem_limit: 1g
+
+  keycloak:
+    ports: !reset []
+    environment:
+      # Tokens say iss=<PUBLIC_URL>/realms/ledger; clients reach Keycloak
+      # through Caddy, which forwards the original host and scheme.
+      KC_HOSTNAME: ${PUBLIC_URL:?}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?}
+      # Fill the ${...} placeholders in keycloak/ledger-realm.json.
+      PAYMENT_CLIENT_SECRET: ${PAYMENT_CLIENT_SECRET:?}
+      DASHBOARD_CLIENT_SECRET: ${DASHBOARD_CLIENT_SECRET:?}
+      HARNESS_CLIENT_SECRET: ${HARNESS_CLIENT_SECRET:?}
+      AUDITOR_CLIENT_SECRET: ${AUDITOR_CLIENT_SECRET:?}
+      MONITORING_CLIENT_SECRET: ${MONITORING_CLIENT_SECRET:?}
+    restart: unless-stopped
+    mem_limit: 1g
+
+  ledger-service:
+    ports: !reset []
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${PUBLIC_URL:?}/realms/ledger
+      LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:?}
+      LEDGER_AUDIT_KEY: ${LEDGER_AUDIT_KEY:?}
+      LEDGER_LIMITS_DAILY_SEND_CENTS: "1000000"
+      LEDGER_LIMITS_PAYMENTS_PER_MINUTE: "30"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    restart: unless-stopped
+    mem_limit: 1g
+
+  notification-service:
+    ports: !reset []
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    restart: unless-stopped
+    mem_limit: 768m
+
+  caddy:
+    profiles: [apps]
+    image: caddy:2.10.0
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    volumes:
+      # Relative paths in an override resolve from the project directory (the
+      # repo root, where docker-compose.yml is), not from deploy/.
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data          # certificates survive restarts (Let's Encrypt rate limits)
+      - caddy_config:/config
+    depends_on:
+      - ledger-service
+      - keycloak
+    restart: unless-stopped
+    mem_limit: 128m
+
+volumes:
+  caddy_data:
+  caddy_config:

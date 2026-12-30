@@ -86,3 +86,29 @@ jobs:
 
       - name: Run harness tests
         run: python -m pytest -v
+
+  # Step 33: the AWS deployment files. Nothing is deployed from CI; this
+  # only checks that the template, the scripts and the production compose
+  # config are valid and keep their security properties.
+  deploy-config:
+    name: deploy — config checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Lint the CloudFormation template
+        run: |
+          pip install cfn-lint==1.64.0
+          cfn-lint deploy/cloudformation.yaml
+
+      - name: Lint the shell scripts
+        run: shellcheck deploy/*.sh scripts/*.sh
+
+      - name: Check the production compose config
+        run: deploy/check-config.sh

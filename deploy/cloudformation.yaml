@@ -1,0 +1,166 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Fault-tolerant ledger (Step 33): one EC2 instance running the Docker Compose
+  stack behind Caddy (HTTPS), secrets from AWS Secrets Manager, only ports 80
+  and 443 open. See deploy/README.md.
+
+Parameters:
+  SecretArn:
+    Type: String
+    Description: ARN of the Secrets Manager secret created from deploy/make-secret.sh
+    AllowedPattern: "arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+"
+  InstanceType:
+    Type: String
+    Default: t4g.large
+    AllowedValues: [t4g.medium, t4g.large, t4g.xlarge]
+    Description: Graviton (arm64). t4g.large (2 vCPU, 8 GiB) fits the stack's ~5.5 GiB of memory limits.
+  PublicHost:
+    Type: String
+    Default: ""
+    Description: Optional DNS name pointing at the Elastic IP. Empty means <ip-with-dashes>.sslip.io.
+  RepoUrl:
+    Type: String
+    Default: https://github.com/dennyroy2/fault-tolerant-ledger.git
+  RepoRef:
+    Type: String
+    Default: main
+    Description: Branch, tag or commit to deploy.
+  VolumeGiB:
+    Type: Number
+    Default: 30
+    MinValue: 20
+
+Conditions:
+  HasPublicHost: !Not [!Equals [!Ref PublicHost, ""]]
+
+Resources:
+  # Only HTTP (for the Let's Encrypt challenge and the redirect) and HTTPS.
+  # No SSH: shell access is through SSM Session Manager, which needs no
+  # inbound port at all.
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Ledger - HTTP and HTTPS only
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP (redirects to HTTPS; ACME challenge) }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: "::/0", Description: HTTP over IPv6 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: "::/0", Description: HTTPS over IPv6 }
+      Tags:
+        - { Key: Name, Value: ledger }
+
+  # What the instance may do: be managed through SSM, and read this one secret.
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: read-ledger-secret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SecretArn
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  # Allocated before the instance so the address can be written into its
+  # user data (it names the TLS certificate), then attached below.
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: ledger }
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64}}"
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds: [!GetAtt SecurityGroup.GroupId]
+      MetadataOptions:
+        HttpTokens: required          # IMDSv2 only
+        HttpPutResponseHopLimit: 1    # containers can't reach the instance's credentials
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: !Ref VolumeGiB
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - { Key: Name, Value: ledger }
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            # Runs once, on the first boot. Every later boot is ledger.service.
+            set -euxo pipefail
+            dnf install -y docker git
+            systemctl enable --now docker
+
+            # Docker Compose and Buildx plugins (not packaged for Amazon Linux).
+            plugins=/usr/libexec/docker/cli-plugins
+            mkdir -p "$plugins"
+            curl -fsSL -o "$plugins/docker-compose" \
+              https://github.com/docker/compose/releases/latest/download/docker-compose-linux-aarch64
+            buildx=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest \
+              | python3 -c 'import sys,json;print(json.load(sys.stdin)["tag_name"])')
+            curl -fsSL -o "$plugins/docker-buildx" \
+              "https://github.com/docker/buildx/releases/download/$buildx/buildx-$buildx.linux-arm64"
+            chmod +x "$plugins/docker-compose" "$plugins/docker-buildx"
+            docker compose version
+            docker buildx version
+
+            git clone "${RepoUrl}" /opt/ledger
+            git -C /opt/ledger checkout "${RepoRef}"
+
+            install -d -m 700 /etc/ledger
+            cat > /etc/ledger/deploy.env <<ENV
+            LEDGER_SECRET_ID=${SecretArn}
+            AWS_REGION=${AWS::Region}
+            ELASTIC_IP=${Ip}
+            PUBLIC_HOST=${Host}
+            ENV
+            chmod 600 /etc/ledger/deploy.env
+
+            cp /opt/ledger/deploy/ledger.service /etc/systemd/system/ledger.service
+            systemctl daemon-reload
+            systemctl enable ledger.service
+            # --no-block: the first start builds the images (several minutes);
+            # don't hold up cloud-init. Progress: journalctl -u ledger -f
+            systemctl start --no-block ledger.service
+          - Ip: !Ref ElasticIp
+            Host: !If [HasPublicHost, !Ref PublicHost, ""]
+
+  ElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt ElasticIp.AllocationId
+      InstanceId: !Ref Instance
+
+Outputs:
+  PublicUrl:
+    Description: The API (HTTPS). Health check at /actuator/health.
+    Value: !If
+      - HasPublicHost
+      - !Sub https://${PublicHost}
+      - !Join ["", ["https://", !Join ["-", !Split [".", !Ref ElasticIp]], ".sslip.io"]]
+  ElasticIp:
+    Value: !Ref ElasticIp
+  InstanceId:
+    Description: For shell access, aws ssm start-session --target <this>
+    Value: !Ref Instance
