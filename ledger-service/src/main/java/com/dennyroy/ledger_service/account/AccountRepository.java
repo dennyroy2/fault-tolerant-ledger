@@ -25,9 +25,21 @@ public class AccountRepository {
         return keys.getKeyAs(Long.class);
     }
 
+    /**
+     * Stores the already-encrypted account number (Step 26). A separate
+     * UPDATE because the ciphertext is bound to the row id (D22), which only
+     * exists after the INSERT. Both run in the same transaction.
+     */
+    public void setAccountNumberEnc(long id, byte[] ciphertext) {
+        jdbc.sql("UPDATE accounts SET account_number_enc = :enc WHERE id = :id")
+                .param("enc", ciphertext)
+                .param("id", id)
+                .update();
+    }
+
     /** Plain read with no lock. Fine for displaying an account, never for moving money. */
     public Optional<Account> findById(long id) {
-        return jdbc.sql("SELECT id, owner_client, balance, created_at FROM accounts WHERE id = :id")
+        return jdbc.sql("SELECT id, owner_client, balance, created_at, account_number_enc FROM accounts WHERE id = :id")
                 .param("id", id)
                 .query(Account.class)
                 .optional();
@@ -40,7 +52,7 @@ public class AccountRepository {
      * called inside a transaction.
      */
     public Optional<Account> findByIdForUpdate(long id) {
-        return jdbc.sql("SELECT id, owner_client, balance, created_at FROM accounts WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT id, owner_client, balance, created_at, account_number_enc FROM accounts WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query(Account.class)
                 .optional();

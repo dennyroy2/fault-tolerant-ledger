@@ -57,6 +57,14 @@ jobs:
       - name: Install harness dependencies
         run: pip install -r requirements.txt
 
+      # Step 26: a fresh encryption key for this run only. It lives in .env
+      # on the runner, which Compose reads, and is never printed or saved.
+      - name: Generate a throwaway encryption key
+        working-directory: .
+        run: |
+          echo "LEDGER_ENCRYPTION_KEY=$(openssl rand -base64 32)" > .env
+          chmod 600 .env
+
       - name: Build both services' images
         working-directory: .
         run: docker compose --profile apps build

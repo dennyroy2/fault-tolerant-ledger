@@ -36,6 +36,12 @@ spring:
           audiences: ledger-service
 
 ledger:
+  encryption:
+    # Step 26: AES-256-GCM key for encrypted fields (D22): base64 of 32
+    # random bytes. Only ever from the environment; there is deliberately no
+    # default, and the service won't start without it. Generate one with
+    #   openssl rand -base64 32
+    key: ${LEDGER_ENCRYPTION_KEY:}
   outbox:
     poll-interval-ms: 50     # how often the relay looks for unpublished events
     batch-size: 500          # rows per Kafka round trip

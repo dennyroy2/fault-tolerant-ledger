@@ -33,6 +33,18 @@ jobs:
       - name: Build and run tests
         run: ./mvnw -B verify
 
+  # Step 26: the encryption key must never be committed. Fails if anything
+  # tracked sets LEDGER_ENCRYPTION_KEY (or ledger.encryption.key) to a
+  # literal value, or if a .env file is tracked.
+  no-committed-key:
+    name: no encryption key in the repo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+      - name: Look for a committed key
+        run: ./scripts/check-no-committed-key.sh
+
   harness:
     name: harness — pytest
     runs-on: ubuntu-latest

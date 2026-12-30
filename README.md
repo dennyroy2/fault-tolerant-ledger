@@ -13,7 +13,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Steps 24–25 done, [OAuth2 between services and account ownership](#security).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) in progress: Steps 24–26 done, [OAuth2 between services, account ownership, and encryption at rest](#security).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -66,10 +66,15 @@ Each claim links to the test that proves it. The tests run in CI on every push.
 | An account belongs to the client whose token opened it. It can't be opened in another client's name. | [`AccountOwnershipTests.theOwnerIsTheClientThatOpenedTheAccountNotTheBody`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
 | Client B gets **403** reading client A's account, and sees no balance or history. | [`clientBCannotReadClientAsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
 | Client B gets **403** sending money from client A's account, and nothing moves. Paying *into* another client's account is allowed. | [`clientBCannotSendMoneyFromClientAsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java), [`anyoneCanPayIntoAnotherClientsAccount`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountOwnershipTests.java) |
+| Account numbers are encrypted (AES-256-GCM) before they're stored. The raw database row holds only ciphertext; the owner gets the plaintext back through the API. | [`AccountNumberEncryptionTests.theDatabaseHoldsCiphertextAndTheApiReturnsThePlaintext`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountNumberEncryptionTests.java) |
+| The same number on two accounts is stored as different bytes (random nonce), so equal numbers can't be spotted in the database. | [`theSameNumberOnTwoAccountsIsStoredDifferently`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountNumberEncryptionTests.java), [`FieldEncryptorTests`](ledger-service/src/test/java/com/dennyroy/ledger_service/crypto/FieldEncryptorTests.java) |
+| A ciphertext altered in place, copied onto another account, or read with a different key fails loudly (**500**, nothing revealed) instead of returning wrong data. | [`ciphertextCopiedToAnotherAccountDoesNotDecryptThere`](ledger-service/src/test/java/com/dennyroy/ledger_service/account/AccountNumberEncryptionTests.java), [`changingAnyStoredByteMakesDecryptionFail`](ledger-service/src/test/java/com/dennyroy/ledger_service/crypto/FieldEncryptorTests.java), [`anotherKeyCannotDecrypt`](ledger-service/src/test/java/com/dennyroy/ledger_service/crypto/FieldEncryptorTests.java) |
+| The key comes only from the `LEDGER_ENCRYPTION_KEY` environment variable. Without a valid key the service refuses to start. | [`refusesToStartWithoutAValidKey`](ledger-service/src/test/java/com/dennyroy/ledger_service/crypto/FieldEncryptorTests.java) |
+| No encryption key is committed: tests generate a random one per run, `.env` is gitignored, and CI fails if a key-like value is tracked. | [`check-no-committed-key.sh`](scripts/check-no-committed-key.sh), the `no encryption key in the repo` job in [`ci.yml`](.github/workflows/ci.yml) |
 | The real Keycloak wiring (issuer, audience, JWKS, scopes) works end to end. | the [nightly crash run](#nightly-crash-run-in-ci): every harness request goes through it |
 
 Clients and scopes are in [`keycloak/`](keycloak/README.md), and the design
-is in [D20](docs/decisions.md) and [D21](docs/decisions.md). The client secrets in the realm file are for
+is in [D20](docs/decisions.md), [D21](docs/decisions.md) and [D22](docs/decisions.md) (encryption). The client secrets in the realm file are for
 local development only.
 
 ## The invariants
@@ -277,9 +282,14 @@ has been deleted, and its run stays in the Actions history.
 Requirements: Docker, Java 21, Python 3.12.
 
 ```bash
+# Once: an encryption key for account numbers (Step 26). .env is gitignored;
+# Docker Compose reads it. Keep it: a new key can't read numbers stored
+# under the old one.
+echo "LEDGER_ENCRYPTION_KEY=$(openssl rand -base64 32)" > .env
+
 # Infrastructure only (PostgreSQL + Kafka + Keycloak), then run the services from source:
 docker compose up -d
-(cd ledger-service && ./mvnw spring-boot:run)          # :8080
+(set -a; . ./.env; cd ledger-service && ./mvnw spring-boot:run)   # :8080, needs the key
 (cd notification-service && ./mvnw spring-boot:run)    # :8081
 
 # Or everything in containers (what the harness uses):
@@ -294,6 +304,9 @@ TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=harness \
      localhost:8180/realms/ledger/protocol/openid-connect/token | jq -r .access_token)
 curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer $TOKEN" \
      -H 'Content-Type: application/json' -d '{"openingBalance":10000}'   # owned by "harness"
+curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' \
+     -d '{"openingBalance":0,"accountNumber":"GB29NWBK60161331926819"}'   # stored encrypted
 curl -s -X POST localhost:8080/payments -H "Authorization: Bearer $TOKEN" \
      -H 'Content-Type: application/json' \
      -d '{"requestId":"r1","fromAccountId":1,"toAccountId":2,"amount":2550}'
@@ -319,7 +332,7 @@ docker compose -f ../docker-compose.yml --profile apps up -d --build
 ### Tests
 
 ```bash
-(cd ledger-service && ./mvnw verify)          # Testcontainers: real PostgreSQL + Kafka
+(cd ledger-service && ./mvnw verify)          # Testcontainers: real PostgreSQL + Kafka; random key per run
 (cd notification-service && ./mvnw verify)
 (cd harness && .venv/bin/python -m pytest)    # needs the compose PostgreSQL running
 ```

@@ -89,6 +89,10 @@ services:
       # Fetch Keycloak's signing keys over the compose network. The issuer
       # stays localhost:8180 (see KC_HOSTNAME above).
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/ledger/protocol/openid-connect/certs
+      # Step 26: the AES-256-GCM key for encrypted fields (D22). Read from
+      # your shell or from ./.env, which is gitignored (see .env.example).
+      # No default: without it the ledger refuses to start and says why.
+      LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }

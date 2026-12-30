@@ -456,6 +456,68 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D22. Encryption at rest: AES-256-GCM per field, key from the environment, bound to its row
+
+- **Status:** Decided (Phase 4, Step 26).
+- **Decision:** Accounts get an optional `accountNumber` (8–34 upper-case
+  letters and digits, e.g. an IBAN without spaces). The ledger encrypts it in
+  the application before it's written (`FieldEncryptor`) and stores only the
+  result, in `accounts.account_number_enc BYTEA` (V6). The owner's
+  `GET /accounts/{id}` decrypts it and returns the plaintext. Nobody else
+  gets past the ownership check (D21), and it's decrypted only after that
+  check.
+- **Format:** AES-256-GCM, a fresh 96-bit random nonce per value, 128-bit tag.
+  Stored as `key version (1 byte) | nonce (12) | ciphertext | tag (16)`, so
+  a value is 29 bytes longer than its plaintext. The version byte is `1`;
+  it's there so a later key rotation can tell old and new values apart
+  without guessing.
+- **Bound to its row.** The GCM associated data is
+  `accounts.account_number:<id>`. A ciphertext copied onto another account,
+  by someone with write access to the database but not the key, fails to
+  decrypt there. It doesn't show the wrong person's number. This is also why
+  the number is written by an `UPDATE` after the `INSERT` (the id exists only
+  then), in the same transaction.
+- **Key:** 32 random bytes, base64, from the `LEDGER_ENCRYPTION_KEY`
+  environment variable (`ledger.encryption.key`). There's no default anywhere.
+  The service refuses to start without a valid key, rather than storing
+  numbers unencrypted, and the error never echoes the value it was given.
+  - Locally the key is in `.env` (gitignored; `.env.example` shows the
+    format), which Docker Compose reads.
+  - The nightly CI job generates a throwaway key per run.
+  - Tests generate a random key at startup.
+  - CI's `no encryption key in the repo` job
+    (`scripts/check-no-committed-key.sh`) fails if a tracked file sets the
+    key to a literal value, or if a `.env` file is tracked.
+- **Decryption failures** (altered bytes, wrong row, wrong key) return a
+  **500** problem `stored-data-unreadable` that says nothing about the data.
+  The reason is logged. Wrong data is worse than an error.
+- **Why in the application, not the database.** PostgreSQL's disk
+  encryption, or `pgcrypto` with the key sent in SQL, protects against a
+  stolen disk. It doesn't protect against someone who can query the
+  database, read a backup, or read SQL logs: there the key or the plaintext
+  passes through the database. With application-side encryption, the
+  database, its backups, its WAL and its replicas only ever hold ciphertext.
+- **Accepted limits:**
+  - The key lives in the ledger's environment. Anyone who can read that
+    (or the process memory) can decrypt. A real deployment would keep it in
+    a KMS or Vault and use envelope encryption (a data key per record,
+    wrapped by a master key), so the master key never leaves the KMS.
+  - No rotation yet. Changing the key makes existing numbers unreadable (500
+    on read). Rotation would add version 2, decrypt with the old key by
+    version byte, and re-encrypt in the background.
+  - Account numbers can't be searched or deduplicated in SQL, because equal
+    numbers encrypt differently. If that's ever needed, add a separate keyed
+    hash (HMAC) column for exact lookups.
+- **Rejected:**
+  - *AES-CBC or ECB.* Not authenticated. Altered bytes decrypt to garbage
+    without an error, and ECB leaks equal blocks.
+  - *A fixed or derived nonce.* Reusing a GCM nonce under one key breaks
+    both confidentiality and integrity.
+  - *A dev default key in `application.yaml`.* It would be "no key in the
+    repo" in name only, and a default that works is a default that ships.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

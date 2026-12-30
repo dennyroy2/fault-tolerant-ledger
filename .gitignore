@@ -1,1 +1,6 @@
 .DS_Store
+
+# Step 26: local secrets (the ledger's encryption key). Never commit these.
+.env
+.env.*
+!.env.example

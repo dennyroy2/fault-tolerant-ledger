@@ -1,5 +1,7 @@
 package com.dennyroy.ledger_service;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +10,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 import com.dennyroy.ledger_service.security.TestSecurityConfiguration;
@@ -24,6 +28,9 @@ import com.dennyroy.ledger_service.security.TestTokens;
  * Step 24: every API call needs a JWT. The helpers below send one minted by
  * {@link TestTokens} (all scopes) unless a test says otherwise, and
  * {@link TestSecurityConfiguration} makes the app trust those tokens.
+ *
+ * Step 26: the encryption key is 32 random bytes generated when the tests
+ * start, so no key is ever written into the repo, not even a test one.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class})
@@ -31,6 +38,20 @@ public abstract class IntegrationTestSupport {
 
     protected static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT =
             new ParameterizedTypeReference<>() {};
+
+    /** This test run's AES-256 key, base64 (D22). Different every run. */
+    protected static final String TEST_ENCRYPTION_KEY = randomKey();
+
+    private static String randomKey() {
+        byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        return Base64.getEncoder().encodeToString(key);
+    }
+
+    @DynamicPropertySource
+    static void encryptionKey(DynamicPropertyRegistry registry) {
+        registry.add("ledger.encryption.key", () -> TEST_ENCRYPTION_KEY);
+    }
 
     @LocalServerPort
     int port;

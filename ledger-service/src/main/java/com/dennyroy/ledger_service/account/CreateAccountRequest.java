@@ -1,6 +1,7 @@
 package com.dennyroy.ledger_service.account;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 
 /**
@@ -9,7 +10,13 @@ import jakarta.validation.constraints.PositiveOrZero;
  * There's no owner field: since Step 25 the account belongs to the client
  * whose access token opened it. (An {@code ownerClient} in the body, which
  * the API took before, is ignored.)
+ *
+ * {@code accountNumber} is optional (Step 26): 8 to 34 upper-case letters
+ * and digits, which covers plain bank account numbers and IBANs written
+ * without spaces. It's encrypted before it's stored (D22).
  */
 public record CreateAccountRequest(
-        @NotNull @PositiveOrZero Long openingBalance) {
+        @NotNull @PositiveOrZero Long openingBalance,
+        @Pattern(regexp = "[A-Z0-9]{8,34}", message = "must be 8 to 34 upper-case letters or digits")
+        String accountNumber) {
 }
