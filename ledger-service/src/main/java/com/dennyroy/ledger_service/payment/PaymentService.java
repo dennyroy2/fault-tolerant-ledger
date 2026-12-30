@@ -7,6 +7,9 @@ import com.dennyroy.ledger_service.account.Account;
 import com.dennyroy.ledger_service.account.AccountRepository;
 import com.dennyroy.ledger_service.audit.AuditLog;
 import com.dennyroy.ledger_service.ledger.LedgerEntryRepository;
+import com.dennyroy.ledger_service.limits.SendingLimitExceededException;
+import com.dennyroy.ledger_service.limits.SendingLimits;
+import com.dennyroy.ledger_service.limits.SendingWindow;
 import com.dennyroy.ledger_service.payment.IdempotencyKeyRepository.StoredKey;
 import com.dennyroy.ledger_service.web.NotAccountOwnerException;
 import com.dennyroy.ledger_service.web.NotFoundException;
@@ -23,6 +26,8 @@ import com.dennyroy.ledger_service.web.NotFoundException;
  * of it. Anyone may pay into any account.
  * Step 27: each completed payment appends an entry to the audit chain, as
  * the transaction's last write.
+ * Step 30: a payment may not take the sender over its daily or per-minute
+ * sending limit (D26).
  */
 @Service
 public class PaymentService {
@@ -34,6 +39,7 @@ public class PaymentService {
     private final PaymentEvents events;
     private final TransactionTemplate tx;
     private final AuditLog audit;
+    private final SendingLimits limits;
 
     public PaymentService(
             AccountRepository accounts,
@@ -42,7 +48,8 @@ public class PaymentService {
             IdempotencyKeyRepository keys,
             PaymentEvents events,
             TransactionTemplate tx,
-            AuditLog audit) {
+            AuditLog audit,
+            SendingLimits limits) {
         this.accounts = accounts;
         this.payments = payments;
         this.entries = entries;
@@ -50,6 +57,7 @@ public class PaymentService {
         this.events = events;
         this.tx = tx;
         this.audit = audit;
+        this.limits = limits;
     }
 
     /**
@@ -116,6 +124,18 @@ public class PaymentService {
             throw new NotAccountOwnerException(fromId);
         }
 
+        // Step 30: the sending limits. Checked under the sender's row lock,
+        // like the balance, and for the same reason: every payment out of
+        // this account takes this lock, so they pass this point one at a
+        // time. Each sees every earlier one committed, and the next can't
+        // start counting until this one commits. Two concurrent payments can
+        // never both squeeze into the last slot.
+        // A refusal is thrown, so the transaction rolls back and the
+        // idempotency key is freed: unlike insufficient funds, the same
+        // request may be fine later, once older payments leave the window.
+        SendingWindow window = payments.sendingWindow(fromId);
+        checkLimits(from, window, amount);
+
         // Safe now: no other transaction can change this balance until we
         // commit, so the value we check is the value we update.
         if (from.balance() < amount) {
@@ -131,7 +151,7 @@ public class PaymentService {
         accounts.adjustBalance(fromId, -amount);
         accounts.adjustBalance(toId, amount);
 
-        Payment payment = payments.insertCompleted(request.requestId(), fromId, toId, amount);
+        Payment payment = payments.insertCompleted(request.requestId(), fromId, toId, amount, window.at());
 
         // Two lines summing to zero (invariant 3).
         entries.insertPaymentLine(fromId, payment.id(), -amount);
@@ -149,6 +169,22 @@ public class PaymentService {
         audit.append(clientId, AuditLog.PAYMENT_COMPLETED, "payment:" + payment.id(),
                 "requestId=" + request.requestId() + " from=" + fromId + " to=" + toId + " amount=" + amount);
         return Outcome.paid(payment, false);
+    }
+
+    private void checkLimits(Account from, SendingWindow window, long amount) {
+        int perMinute = limits.perMinuteFor(from);
+        if (window.paymentsLastMinute() >= perMinute) {
+            // The window frees a slot when its oldest payment turns 60 seconds old.
+            long millis = window.oldestInLastMinute().plusMinutes(1).toInstant().toEpochMilli()
+                    - window.at().toInstant().toEpochMilli();
+            long retryAfter = Math.max(1, (millis + 999) / 1000);
+            throw SendingLimitExceededException.velocity(from.id(), perMinute, window.paymentsLastMinute(), retryAfter);
+        }
+        long daily = limits.dailyFor(from);
+        // Written as a subtraction so it can't overflow (both are bounded, but still).
+        if (amount > daily - window.sentLastDay()) {
+            throw SendingLimitExceededException.daily(from.id(), daily, window.sentLastDay(), amount);
+        }
     }
 
     /** Answers a repeated request from what the first one stored. Moves no money. */

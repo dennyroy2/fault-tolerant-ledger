@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation).
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -318,6 +318,37 @@ Java check and the harness's Python checker have to agree.
 curl -s -X POST localhost:8080/reconciliation/runs -H "Authorization: Bearer $AUDIT"
 curl -s localhost:8080/reconciliation/runs/latest  -H "Authorization: Bearer $AUDIT"
 ```
+
+## Sending limits
+
+Money leaving an account is limited two ways (Step 30, [D26](docs/decisions.md)):
+
+- **daily:** at most $10,000.00 sent in any rolling 24 hours (`ledger.limits.daily-send-cents`);
+- **velocity:** at most 30 payments sent in any rolling 60 seconds (`ledger.limits.payments-per-minute`).
+
+An account can be opened with stricter limits of its own
+(`"dailySendLimit"`, `"paymentsPerMinute"`), never looser ones. Receiving is
+never limited. Over the daily limit a payment gets **422
+`daily-limit-exceeded`**; over the velocity limit, **429
+`velocity-limit-exceeded`** with a `Retry-After` header. A refused payment
+stores nothing, so the same request can be retried once the window has moved.
+
+The check runs under the sender's row lock (the one from Step 18), so payments
+from one account are counted one at a time and concurrent requests can't
+slip past a limit together.
+
+| Claim | Proof |
+|---|---|
+| The payment after the Nth in a minute is refused with 429 and Retry-After; the window rolls forward. | [`velocityLimitRefusesThePaymentAfterTheNth`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`velocityWindowRollsForward`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java) |
+| A payment that would take the last 24 hours over the daily limit is refused with 422; exactly the limit is allowed. | [`dailyLimitRefusesAPaymentThatWouldExceedIt`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`aSinglePaymentAboveTheDailyLimitIsRefused`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`dailyWindowIsRolling24Hours`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java) |
+| The limits hold under concurrent requests: 200 at once against a limit of 10 gives exactly 10 payments, for each limit and for both together with the balance. | [`velocityLimitHoldsUnderConcurrentRequests`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`dailyLimitHoldsUnderConcurrentRequests`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`bothLimitsAndTheBalanceHoldTogetherUnderConcurrency`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java) |
+| Limits are per account, only limit sending, and a refusal stores nothing. | [`limitsArePerAccountAndOnlyLimitSending`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java), [`aRefusalStoresNothingAndTheSameRequestMaySucceedLater`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java) |
+| An account can't raise its own limits above the service's. | [`anAccountCannotRaiseItsLimitsAboveTheService`](ledger-service/src/test/java/com/dennyroy/ledger_service/limits/SendingLimitsTests.java) |
+
+The Docker Compose stack raises both limits, because the crash harness sends
+hundreds of payments a minute from each account. Run it with
+`LEDGER_LIMITS_PAYMENTS_PER_MINUTE=30 LEDGER_LIMITS_DAILY_SEND_CENTS=1000000`
+to get the real ones.
 
 ## Running it
 

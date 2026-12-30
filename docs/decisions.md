@@ -723,6 +723,62 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D26. Sending limits: per account, rolling windows, checked under the sender's row lock
+
+- **Status:** Decided (Phase 5, Step 30).
+- **Decision:** two limits on money leaving an account. **Daily:** the
+  amounts sent in any rolling 24 hours may not exceed
+  `ledger.limits.daily-send-cents` (default 1,000,000 = $10,000.00).
+  **Velocity:** at most `ledger.limits.payments-per-minute` (default 30)
+  payments in any rolling 60 seconds. An account may be opened with its own
+  `dailySendLimit` / `paymentsPerMinute` (V9 columns, NULL = the service
+  limit), but only at or below the service's (400 otherwise); the
+  effective limit is the smaller of the two, so lowering the service limit
+  reaches every account at once. Receiving is never limited.
+- **Where the check runs:** in the payment transaction, after both rows are
+  locked and the owner is checked, before the balance check. Every payment
+  out of an account takes that account's row lock (D15), so they pass the
+  check one at a time: each sees every earlier payment committed, and the
+  next waits until this one commits. That's why the limits hold under
+  concurrency with no extra lock, counter table or retry loop. Tests fire
+  200 simultaneous payments at a limit of 10 and get exactly 10.
+- **Time:** the reference instant is `clock_timestamp()`, read once after
+  the lock is granted, and the payment is stored with exactly that
+  `created_at`. Using `now()` (transaction start) would let a payment that
+  waited a long time for the lock be stamped earlier than ones that passed
+  before it, and then a 60-second window could hold N+1 payments. With one
+  instant taken under the lock, `created_at` per sender increases in lock
+  order and every window holds at most N.
+- **Rolling windows, not calendar days.** A calendar-day limit allows twice
+  the limit around midnight (the limit at 23:59 and again at 00:01) and
+  needs a time zone. A rolling 24 hours has neither problem. The query reads
+  one sender's last 24 hours through the index
+  `payments (from_account_id, created_at) INCLUDE (amount)`.
+- **Responses:** daily → 422 `daily-limit-exceeded` (retrying soon won't
+  help); velocity → 429 `velocity-limit-exceeded` with `Retry-After`, the
+  seconds until the oldest payment in the minute leaves it. Both include the
+  limit and how much is used; only the owner reaches the check (it comes
+  after the D21 ownership check).
+- **A refusal stores nothing.** It's thrown inside the transaction, so it
+  rolls back and frees the idempotency key, unlike insufficient funds (D16),
+  which is stored and replayed. A limit is about *when*, so the same
+  request may be fine later, and a retry of it is then paid for real.
+- **The Compose stack raises both limits** (to $1,000,000,000 and 1,000,000
+  a minute) because the crash harness sends hundreds of payments a minute
+  from each of its 10 accounts and must test crashes, not limits. Tests do
+  the same service-wide and give their own accounts low limits.
+- **Rejected:**
+  - *A counter row per account (sent today, payments this minute).* Another
+    write on every payment, and a counter needs a reset job or bucket logic;
+    the payments table already holds the truth.
+  - *An in-memory rate limiter (e.g. a token bucket in the service).* Not
+    shared between instances, lost on every restart (the harness restarts
+    the ledger constantly), and not in the same transaction as the money.
+  - *`SERIALIZABLE` isolation instead of the lock.* It would also work, but
+    it means retrying serialization failures, and the lock is already held.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

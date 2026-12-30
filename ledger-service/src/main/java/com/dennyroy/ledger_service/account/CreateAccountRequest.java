@@ -5,6 +5,7 @@ import com.dennyroy.ledger_service.web.Limits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 /**
@@ -17,6 +18,11 @@ import jakarta.validation.constraints.PositiveOrZero;
  * {@code accountNumber} is optional (Step 26): 8 to 34 upper-case letters
  * and digits, which covers plain bank account numbers and IBANs written
  * without spaces. It's encrypted before it's stored (D22).
+ *
+ * {@code dailySendLimit} (cents per rolling 24 hours) and
+ * {@code paymentsPerMinute} are optional (Step 30, D26): the account's own
+ * sending limits. Each may only be lower than the service's; left out, the
+ * service limit applies.
  */
 public record CreateAccountRequest(
         @NotNull @PositiveOrZero
@@ -24,5 +30,7 @@ public record CreateAccountRequest(
                 message = "must be at most " + Limits.MAX_OPENING_BALANCE_CENTS + " cents")
         Long openingBalance,
         @Pattern(regexp = "[A-Z0-9]{8,34}", message = "must be 8 to 34 upper-case letters or digits")
-        String accountNumber) {
+        String accountNumber,
+        @Positive Long dailySendLimit,
+        @Positive Integer paymentsPerMinute) {
 }

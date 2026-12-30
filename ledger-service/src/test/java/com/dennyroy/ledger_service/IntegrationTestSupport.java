@@ -51,12 +51,21 @@ public abstract class IntegrationTestSupport {
         return Base64.getEncoder().encodeToString(key);
     }
 
+    /** The service-wide sending limits during tests (Step 30). */
+    protected static final long SERVICE_DAILY_SEND_CENTS = 100_000_000_000L;
+    protected static final int SERVICE_PAYMENTS_PER_MINUTE = 1_000_000;
+
     @DynamicPropertySource
     static void encryptionKey(DynamicPropertyRegistry registry) {
         registry.add("ledger.encryption.key", () -> TEST_ENCRYPTION_KEY);
         registry.add("ledger.audit.key", () -> TEST_AUDIT_KEY);
         // Step 29: no scheduled reconciliation during tests; they run it themselves.
         registry.add("ledger.reconciliation.cron", () -> "-");
+        // Step 30: service-wide limits high enough for the concurrency tests
+        // (1,000 payments from one account at once). The limit tests give
+        // their accounts low limits of their own instead.
+        registry.add("ledger.limits.daily-send-cents", () -> SERVICE_DAILY_SEND_CENTS);
+        registry.add("ledger.limits.payments-per-minute", () -> SERVICE_PAYMENTS_PER_MINUTE);
     }
 
     @LocalServerPort

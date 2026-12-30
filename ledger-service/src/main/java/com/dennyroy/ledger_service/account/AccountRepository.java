@@ -16,11 +16,20 @@ public class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    public long insert(String ownerClient, long balance) {
+    private static final String COLUMNS =
+            "id, owner_client, balance, created_at, account_number_enc, daily_send_limit, payments_per_minute";
+
+    /** {@code dailySendLimit} and {@code paymentsPerMinute} may be null: the service limit applies (Step 30). */
+    public long insert(String ownerClient, long balance, Long dailySendLimit, Integer paymentsPerMinute) {
         var keys = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO accounts (owner_client, balance) VALUES (:owner, :balance)")
+        jdbc.sql("""
+                INSERT INTO accounts (owner_client, balance, daily_send_limit, payments_per_minute)
+                VALUES (:owner, :balance, :daily, :perMinute)
+                """)
                 .param("owner", ownerClient)
                 .param("balance", balance)
+                .param("daily", dailySendLimit, java.sql.Types.BIGINT)
+                .param("perMinute", paymentsPerMinute, java.sql.Types.INTEGER)
                 .update(keys, "id");
         return keys.getKeyAs(Long.class);
     }
@@ -39,7 +48,7 @@ public class AccountRepository {
 
     /** Plain read with no lock. Fine for displaying an account, never for moving money. */
     public Optional<Account> findById(long id) {
-        return jdbc.sql("SELECT id, owner_client, balance, created_at, account_number_enc FROM accounts WHERE id = :id")
+        return jdbc.sql("SELECT " + COLUMNS + " FROM accounts WHERE id = :id")
                 .param("id", id)
                 .query(Account.class)
                 .optional();
@@ -52,7 +61,7 @@ public class AccountRepository {
      * called inside a transaction.
      */
     public Optional<Account> findByIdForUpdate(long id) {
-        return jdbc.sql("SELECT id, owner_client, balance, created_at, account_number_enc FROM accounts WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT " + COLUMNS + " FROM accounts WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query(Account.class)
                 .optional();

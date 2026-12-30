@@ -24,6 +24,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.dennyroy.ledger_service.crypto.FieldDecryptionException;
+import com.dennyroy.ledger_service.limits.LimitAboveServiceLimitException;
+import com.dennyroy.ledger_service.limits.SendingLimitExceededException;
 import com.dennyroy.ledger_service.payment.IdempotencyKeyReusedException;
 import com.dennyroy.ledger_service.payment.InsufficientFundsException;
 import com.dennyroy.ledger_service.payment.InvalidPaymentException;
@@ -86,6 +88,39 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             response.header(PaymentController.REPLAYED_HEADER, "true");
         }
         return response.body(body);
+    }
+
+    /**
+     * Step 30 (D26). Over the daily limit: 422, because retrying soon won't
+     * help. Over the velocity limit: 429 Too Many Requests with Retry-After,
+     * the seconds until a slot frees up. Both say the limit and how much of
+     * it is used; only the account's owner gets this far (the owner check
+     * comes first), so that tells nobody else anything.
+     */
+    @ExceptionHandler(SendingLimitExceededException.class)
+    ResponseEntity<ProblemDetail> handleSendingLimitExceeded(SendingLimitExceededException ex) {
+        if (ex.kind() == SendingLimitExceededException.Kind.VELOCITY) {
+            var body = problem(HttpStatus.TOO_MANY_REQUESTS, "velocity-limit-exceeded", "Too many payments",
+                    ex.getMessage());
+            body.setProperty("limit", ex.limit());
+            body.setProperty("paymentsLastMinute", ex.used());
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.retryAfterSeconds()))
+                    .body(body);
+        }
+        var body = problem(HttpStatus.UNPROCESSABLE_CONTENT, "daily-limit-exceeded", "Daily sending limit exceeded",
+                ex.getMessage());
+        body.setProperty("limit", ex.limit());
+        body.setProperty("sentLast24Hours", ex.used());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(body);
+    }
+
+    @ExceptionHandler(LimitAboveServiceLimitException.class)
+    ProblemDetail handleLimitAboveServiceLimit(LimitAboveServiceLimitException ex) {
+        var body = problem(HttpStatus.BAD_REQUEST, "validation-failed", "Invalid request",
+                "Invalid value for: " + ex.field());
+        body.setProperty("errors", List.of(Map.of("field", ex.field(), "message", ex.getMessage())));
+        return body;
     }
 
     @ExceptionHandler(IdempotencyKeyReusedException.class)

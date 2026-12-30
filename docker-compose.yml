@@ -95,6 +95,13 @@ services:
       LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
       # Step 27: the HMAC key for the audit chain (D23). Same rules.
       LEDGER_AUDIT_KEY: ${LEDGER_AUDIT_KEY:-}
+      # Step 30: the crash harness sends hundreds of payments a minute from
+      # each of its 10 accounts, far over the real limits (30 a minute,
+      # $10,000 a day; application.yaml). Here they're raised so the harness
+      # still tests crashes, not limits. Export lower values to try the
+      # real ones, e.g. LEDGER_LIMITS_PAYMENTS_PER_MINUTE=30.
+      LEDGER_LIMITS_DAILY_SEND_CENTS: ${LEDGER_LIMITS_DAILY_SEND_CENTS:-100000000000}
+      LEDGER_LIMITS_PAYMENTS_PER_MINUTE: ${LEDGER_LIMITS_PAYMENTS_PER_MINUTE:-1000000}
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }

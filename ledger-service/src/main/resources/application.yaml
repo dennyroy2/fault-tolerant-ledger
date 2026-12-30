@@ -59,6 +59,11 @@ ledger:
     # random bytes, from the environment only, like the encryption key.
     # Losing it means the existing chain can no longer be verified.
     key: ${LEDGER_AUDIT_KEY:}
+  limits:
+    # Step 30: sending limits (D26), per account. Accounts may set stricter
+    # ones of their own when opened, never looser ones.
+    daily-send-cents: 1000000    # $10,000.00 sent in any rolling 24 hours
+    payments-per-minute: 30      # payments sent in any rolling 60 seconds
   reconciliation:
     # Step 29: when the reconciliation job runs (Spring cron: s m h d M w).
     # "-" turns the schedule off; POST /reconciliation/runs still works.
