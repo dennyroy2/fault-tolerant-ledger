@@ -6,7 +6,7 @@
 | Client | Scopes in its tokens | Used by |
 |---|---|---|
 | `payment-client` | `payments:write`, `accounts:read` | a service that makes payments |
-| `dashboard` | `accounts:read` | a read-only dashboard (of its own accounts: Step 25, D21) |
+| `dashboard` | `accounts:read`, `audit:read`, `metrics:read` | the read-only operator dashboard (Step 34). Its server only ever sends `GET`s, so `POST /reconciliation/runs` is never reachable from it |
 | `harness` | `payments:write`, `accounts:read`, `accounts:write`, `audit:read`, `metrics:read` | the crash harness |
 | `auditor` | `audit:read` | someone who may only verify the audit chain (Step 27) |
 | `monitoring` | `metrics:read` | a metrics scraper such as Prometheus (Step 31) |

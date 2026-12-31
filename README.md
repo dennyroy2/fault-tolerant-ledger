@@ -14,7 +14,7 @@ request at a time and is wrong under concurrency and crashes. The harness
 catches each failure. Version 2 fixes them one at a time, and the same
 harness then finds nothing.
 
-**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics); Step 32 done, a [load test that finds the bottleneck](#load-test-and-the-bottleneck). Phase 6 (ship it) started: Step 33 done: [deployment to AWS](deploy/README.md), [deployed once, rebooted and torn down](deploy/EVIDENCE.md), with every check passing.
+**Status:** v1 + crash harness done (Phases 0–2). v2 fixes done and measured (Steps 18–22): **200 crash runs, 859 kills, 1,018,859 payments, zero invariant violations.** Step 23 done: a shorter version of that campaign runs [every night in CI](#nightly-crash-run-in-ci) and fails on any violation. Phase 4 (security) done (Steps 24–28): [OAuth2 between services, account ownership, encryption at rest, a tamper-evident audit log, strict input validation, and dependency and code scanning](#security), each claim linked to its test. Phase 5 (operations) in progress: Step 29 done, a [reconciliation job](#reconciliation); Step 30 done, [daily and per-minute sending limits](#sending-limits); Step 31 done, [metrics](#metrics); Step 32 done, a [load test that finds the bottleneck](#load-test-and-the-bottleneck). Phase 6 (ship it) started: Step 33 done: [deployment to AWS](deploy/README.md), [deployed once, rebooted and torn down](deploy/EVIDENCE.md), with every check passing. Step 34 done: a read-only [dashboard](#dashboard).
 [Full roadmap](LEDGER-ROADMAP.md) · [Decisions log](docs/decisions.md) ·
 [v1 failure catalogue](harness/results/V1-FAILURES.md)
 
@@ -453,6 +453,35 @@ LEDGER_DB_POOL_SIZE=40 .venv/bin/python -m harness bench --name my-pool40 --scen
 .venv/bin/python -m harness chart results/my-bench/bench.csv --out my-bench.svg
 ```
 
+## Dashboard
+
+![The dashboard under light load](docs/dashboard.gif)
+
+A read-only operator page ([`dashboard/`](dashboard/), Step 34,
+[D30](docs/decisions.md)), React + TypeScript, refreshing every 2 seconds:
+- **Recent payments** across every account, from a new endpoint,
+  `GET /payments/recent` (`audit:read`;
+  [RecentPaymentsTests](ledger-service/src/test/java/com/dennyroy/ledger_service/payment/RecentPaymentsTests.java)).
+- **Rejections by reason, p99 latency and the outbox backlog**, from the
+  ledger's [metrics](#metrics).
+- **The latest reconciliation run**, with a "books balance" badge.
+- **The crash harness results** committed in `harness/results`: v1's
+  violations next to v2's zero, and the load test's peak.
+
+The browser never gets a token. A small Node server
+([`server.mjs`](dashboard/server/server.mjs), no dependencies) holds the
+`dashboard` client's secret, fetches tokens itself, and forwards a fixed list
+of `GET`s to the ledger; any other path is 404 and any other method 405
+([tests](dashboard/server/lib.test.mjs)). It also sets a strict Content
+Security Policy.
+
+```bash
+docker compose --profile apps --profile dashboard up -d   # then open http://localhost:3000
+```
+
+It has its own Compose profile and listens on 127.0.0.1 only, so neither the
+crash harness nor the AWS deployment runs it. [Still image](docs/dashboard.png).
+
 ## Deploying to AWS
 
 [`deploy/`](deploy/README.md) runs the same Compose stack on one EC2
@@ -542,4 +571,4 @@ CI runs all three on every push ([`ci.yml`](.github/workflows/ci.yml)).
 
 Java 21 · Spring Boot 4 · Spring Security (OAuth2 resource server) · Keycloak 26 · Spring JDBC (no ORM) · PostgreSQL 17 · Flyway ·
 Kafka 4.1 (KRaft) · JUnit 5 · Testcontainers · Python 3.12 (httpx,
-psycopg, confluent-kafka, pytest) · Docker Compose · GitHub Actions
+psycopg, confluent-kafka, pytest) · React 19 + TypeScript (Vite, Vitest) · Node · Docker Compose · GitHub Actions

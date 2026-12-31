@@ -1,0 +1,129 @@
+/* Step 34. Colors follow the dataviz reference palette: one series hue for
+   the bars (slot 1), the fixed status steps for good/critical, text in text
+   inks, and a selected dark mode (its own steps, not an inversion). */
+
+:root {
+  color-scheme: light;
+  --page: #f5f5f4;
+  --surface-1: #ffffff;
+  --border: #e4e4e2;
+  --track: #efefef;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --critical: #dc3c3d;
+  --highlight: #e6f0fc;
+  --banner: #fff4e0;
+  --banner-border: #f2a600;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: var(--page);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111;
+    --surface-1: #191919;
+    --border: #2c2c2c;
+    --track: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --good: #0aac23;
+    --good-text: #3ccf52;
+    --critical: #eb6263;
+    --highlight: #15283f;
+    --banner: #2b2110;
+    --banner-border: #d28e05;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p { margin: 0; }
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92em; }
+
+.page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+.subtitle { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: 999px; font-weight: 600; font-size: 14px;
+  border: 1px solid var(--border); background: var(--surface-1);
+}
+.badge.good > span { color: var(--good); }
+.badge.critical { border-color: var(--critical); }
+.badge.critical > span { color: var(--critical); }
+.badge.neutral { color: var(--text-secondary); font-weight: 500; }
+
+.banner {
+  margin-bottom: 16px; padding: 10px 14px; border-radius: 8px;
+  background: var(--banner); border: 1px solid var(--banner-border); font-size: 14px;
+}
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.kpi, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+.kpi { padding: 14px 16px; }
+.kpi-label { font-size: 13px; color: var(--text-secondary); }
+.kpi-value { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 2px 0; }
+.kpi-detail { font-size: 12px; color: var(--text-secondary); min-height: 1.4em; }
+
+.grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+.card { padding: 16px 18px; min-width: 0; }
+.card.payments { grid-row: span 2; }
+.card.harness { grid-column: 1 / -1; }
+h2 { font-size: 15px; font-weight: 620; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.note.bench { margin-top: 12px; font-size: 13px; }
+.empty { color: var(--text-secondary); padding: 16px 0; font-size: 14px; }
+.muted { color: var(--text-secondary); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; }
+tr.fresh td { animation: fresh 1s ease-out; }
+@keyframes fresh { from { background: var(--highlight); } to { background: transparent; } }
+
+.status { display: inline-flex; align-items: center; gap: 5px; }
+.status.good > span { color: var(--good); font-weight: 700; }
+.status.critical > span { color: var(--critical); font-weight: 700; }
+
+/* Rejections: one series, direct value labels, 4px rounded ends from the baseline. */
+.bars { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 190px) 1fr 64px; align-items: center; gap: 10px; font-size: 14px; padding: 2px 0; }
+.bar-row:hover .bar-fill { filter: brightness(1.12); }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 12px; background: var(--track); border-radius: 0 4px 4px 0; overflow: hidden; }
+.bar-fill { display: block; height: 100%; min-width: 3px; background: var(--series-1); border-radius: 0 4px 4px 0; transition: width 0.4s ease; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+
+.recon-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 12px; font-size: 14px; }
+.recon-head .status { font-weight: 600; font-size: 16px; }
+.checked { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 0; }
+.checked div { background: var(--page); border-radius: 8px; padding: 8px 10px; }
+.checked dt { font-size: 12px; color: var(--text-secondary); }
+.checked dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mismatches { margin: 12px 0 0; padding-left: 18px; font-size: 13px; }
+
+@media (max-width: 860px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .grid { grid-template-columns: 1fr; }
+  .card.payments { grid-row: auto; }
+  .checked { grid-template-columns: repeat(2, 1fr); }
+  .card { overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  tr.fresh td { animation: none; }
+  .bar-fill { transition: none; }
+}

@@ -124,5 +124,25 @@ services:
       kafka: { condition: service_healthy }
     restart: "no"
 
+  # Step 34: the read-only operator dashboard. Its own profile, so it never
+  # starts with `--profile apps` (the crash harness and the AWS deployment
+  # don't need it). Published on 127.0.0.1 only: it can read every account's
+  # payments, so it's for the operator on this machine.
+  #   docker compose --profile apps --profile dashboard up -d   ->  http://localhost:3000
+  dashboard:
+    profiles: [dashboard]
+    build: ./dashboard
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      LEDGER_URL: http://ledger-service:8080
+      # Tokens still say iss=http://localhost:8180/... (KC_HOSTNAME above).
+      TOKEN_URL: http://keycloak:8080/realms/ledger/protocol/openid-connect/token
+      DASHBOARD_CLIENT_SECRET: ${DASHBOARD_CLIENT_SECRET:-dashboard-dev-secret}
+    volumes:
+      - ./harness/results:/results:ro
+    depends_on:
+      keycloak: { condition: service_healthy }
+
 volumes:
   pgdata:

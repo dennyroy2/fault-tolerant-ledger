@@ -1,6 +1,7 @@
 package com.dennyroy.ledger_service.payment;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -66,6 +67,17 @@ public class PaymentRepository {
                 .param("accountId", accountId)
                 .query(SendingWindow.class)
                 .single();
+    }
+
+    /** Step 34: the newest {@code limit} payments. Ids come from a sequence, so highest id = most recently inserted. */
+    public List<RecentPayment> recent(int limit) {
+        return jdbc.sql("""
+                SELECT id, from_account_id, to_account_id, amount, status, created_at
+                FROM payments ORDER BY id DESC LIMIT :limit
+                """)
+                .param("limit", limit)
+                .query(RecentPayment.class)
+                .list();
     }
 
     public Optional<Payment> findById(long id) {

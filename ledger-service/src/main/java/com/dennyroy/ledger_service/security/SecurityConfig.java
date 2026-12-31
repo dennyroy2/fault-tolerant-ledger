@@ -23,6 +23,7 @@ import jakarta.servlet.DispatcherType;
  *   POST /reconciliation/runs, GET /reconciliation/runs/latest  audit:read (Step 29)
  *   /actuator/health      public (Docker and the harness poll it)
  *   GET /actuator/metrics/**, /actuator/prometheus  metrics:read (Step 31)
+ *   GET /payments/recent  audit:read (Step 34, the dashboard)
  *   anything else         denied
  * </pre>
  *
@@ -50,6 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**",
                                 "/actuator/prometheus").hasAuthority(METRICS_READ)
                         .requestMatchers(HttpMethod.POST, "/payments").hasAuthority(PAYMENTS_WRITE)
+                        .requestMatchers(HttpMethod.GET, "/payments/recent").hasAuthority(AUDIT_READ)
                         .requestMatchers(HttpMethod.POST, "/accounts").hasAuthority(ACCOUNTS_WRITE)
                         .requestMatchers(HttpMethod.GET, "/accounts/*").hasAuthority(ACCOUNTS_READ)
                         .requestMatchers(HttpMethod.GET, "/audit/verification").hasAuthority(AUDIT_READ)

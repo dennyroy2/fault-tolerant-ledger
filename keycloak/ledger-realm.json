@@ -101,7 +101,9 @@
       "directAccessGrantsEnabled": false,
       "fullScopeAllowed": false,
       "defaultClientScopes": [
-        "accounts:read"
+        "accounts:read",
+        "audit:read",
+        "metrics:read"
       ],
       "optionalClientScopes": [],
       "protocolMappers": [

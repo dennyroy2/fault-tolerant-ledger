@@ -934,6 +934,43 @@ Status values: **Decided**, **Open** (must be settled before the step noted),
 
 ---
 
+## D30. Dashboard: a React page behind a small server that holds the token
+
+- **Status:** Decided (Phase 6, Step 34).
+- **Decision:** a React + TypeScript page (Vite) served by a dependency-free
+  Node server (`dashboard/server/server.mjs`). The server gets tokens for the
+  `dashboard` client (client credentials) and forwards an allowlist of four
+  `GET`s: recent payments, the latest reconciliation run, the Prometheus
+  metrics (summarized server-side) and the committed harness results (read
+  from `harness/results`).
+- **Why a server at all (backend for frontend):** `dashboard` is a
+  confidential client; its secret can't be shipped to a browser. The
+  alternatives were a public client with the authorization-code flow (needs
+  users and a login, which this service-to-service realm doesn't have), or
+  putting a token in the page (anyone who opens it could replay it). With
+  the server in between, the browser never holds a token and can only make
+  the four calls on the list.
+- **Scopes:** the client gets `audit:read` and `metrics:read` on top of
+  `accounts:read`. `audit:read` is already the "read everything, change no
+  money" scope (audit verification, reconciliation), so the new
+  `GET /payments/recent` uses it rather than a new scope. It would also
+  allow `POST /reconciliation/runs`; the server sends only `GET`s, so the
+  dashboard can't. `accounts:read` stays owner-only (D21): the dashboard
+  owns no accounts.
+- **What `/payments/recent` returns:** ids, accounts, amount, status, time.
+  Not the caller's `requestId`, and never a decrypted account number.
+- **Not deployed:** it has its own Compose profile and binds to 127.0.0.1.
+  It shows every account's payments, so on a server it would need a login in
+  front (Caddy basic auth or an OIDC proxy) first.
+- **Rejected:**
+  - *Grafana.* It would chart the metrics with no code, but not the recent
+    payments, the reconciliation report or the harness results without
+    extra plugins, and the roadmap asks for a React page.
+  - *A chart library.* The one chart is a single-series bar list; CSS does
+    it in a few lines, without a dependency.
+
+---
+
 ## Open decisions (settle before the step noted)
 
 None right now.

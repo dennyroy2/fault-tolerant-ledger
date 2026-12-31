@@ -87,6 +87,38 @@ jobs:
       - name: Run harness tests
         run: python -m pytest -v
 
+  # Step 34: the dashboard. Type-checks and builds the React page, runs its
+  # tests and the server's (the allowlist, the parsers), and checks that the
+  # production dependencies have no known vulnerabilities.
+  dashboard:
+    name: dashboard — build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Node 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-fund
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
   # Step 33: the AWS deployment files. Nothing is deployed from CI; this
   # only checks that the template, the scripts and the production compose
   # config are valid and keep their security properties.
