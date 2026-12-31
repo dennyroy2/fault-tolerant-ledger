@@ -11,7 +11,7 @@ in about 6 minutes.
 | Date | 2026-12-30, 22:55–23:07 UTC (12 minutes) |
 | Region | us-east-1 |
 | Instance | `m7i-flex.large` (x86_64, 2 vCPU, 8 GiB), Amazon Linux 2023 |
-| URL | `https://18-235-36-61.sslip.io` (**torn down**; it no longer answers) |
+| URL | `https://18-235-36-61.sslip.io` (**torn down**. AWS has since given the IP to another customer, so this name now reaches someone else's server. Don't enter anything there.) |
 | Commit deployed | `1e1c106`, then updated in place to `5e96dd0` |
 | Cost | about $0.02 of EC2 time (12 minutes at $0.0958 an hour), paid from the account's Free plan credits |
 
@@ -34,6 +34,7 @@ in about 6 minutes.
 | 23:05:37 | Audit chain intact; reconciliation clean. |
 | 23:06:30 | `aws cloudformation delete-stack`. |
 | 23:07:38 | Stack deleted: instance terminated, Elastic IP released, the URL no longer answers. |
+| 23:19 | The secret `ledger/prod` deleted. Nothing from this deployment is left in the account. |
 
 ## Smoke tests
 
