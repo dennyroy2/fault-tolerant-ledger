@@ -1,6 +1,6 @@
 # Dashboard (Step 34)
 
-A read-only operator view of the ledger. See the [README section](../README.md#dashboard)
+A read-only operator view of the ledger. See the [README](../README.md)
 and [D30](../docs/decisions.md).
 
 ```
