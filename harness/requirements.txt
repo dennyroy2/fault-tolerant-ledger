@@ -3,4 +3,4 @@
 httpx==0.28.1            # async HTTP client for the load generator
 psycopg[binary]==3.2.9   # PostgreSQL driver for the invariant checker
 confluent-kafka==2.10.0  # Kafka client (librdkafka) to read events and consumer lag
-pytest==8.4.1
+pytest==9.2.0
